@@ -776,7 +776,8 @@ async function commit(data, okText, done){
     S.recordId = await API.save(data); S.files = {}; S.filesApi = null; S.ownerDirty = false;
     const fresh = await API.load(S.recordId); if(fresh && fresh.id) loadRecord(fresh);
     if(done) showDone(done); else toast(okText);
-  }catch(err){ $("msg").textContent = "Couldn’t save: "+(err.message||err); $("msg").classList.add("err"); }
+  }catch(err){ let m = err && err.message; if(!m){ try{ const d = (err&&err.data&&err.data[0])||err; m = (d.message||"")+(d.details?" "+JSON.stringify(d.details):"")||JSON.stringify(err); }catch(_){ m = String(err); } }
+    $("msg").textContent = "Couldn’t save: "+m; $("msg").classList.add("err"); }
   S.busy = false; if(S.view==="form") render();
 }
 async function mktSubmit(toZH){
