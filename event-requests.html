@@ -285,13 +285,13 @@ const CFG = {
   MAP_FIELD:"Google_Map_Location",
   CAC:2000, FOUNDER_LIMIT:50000, PARTNER_MULTIPLIER:100,
   MARKETING_KEYWORDS:["marketing"],
-  MARKETING_EMAILS:["amit.prasad@teachmint.com"],
+  MARKETING_EMAILS:["amit.prasad@teachmint.com","ashish.kapoor@teachmint.com"],
   BH_USER:"681278000000439001",        // Venkata Aditya (AV)
   FOUNDER_USER:"681278000000314001",   // Sales-Ops (Divyansh)
   ZH_BY_ZONE:{"North 1":{id:"681278000000676466",name:"Vivek Mishra"},"East":{id:"681278000000676466",name:"Vivek Mishra"},"North 2":{id:"681278000000676433",name:"Suraj Agrahari"},"South":{id:"681278000000813134",name:"Swapnil Omprakash Mandhana"},"West":{id:"681278000000676418",name:"Hariom Shivhare"}},
   TAG:{ MKT_PEND:"Pending on Marketing", ZH_SEND:"Send to ZH Approval", ZH_PEND:"Pending ZH Approval", ZH_OK:"Approved by ZH", ZH_NO:"Rejected by ZH",
         BH_SEND:"Send to BH Approval", BH_PEND:"Pending BH Approval", BH_OK:"Approved by BH", BH_NO:"Rejected by BH",
-        FD_SEND:"Send to Founder's Approval", FD_PEND:"Pending Founder's Approval", FD_OK:"Approved by Founders", FD_NO:"Rejected by Founders" },
+        MKT_NO:"Rejected by Marketing", FD_SEND:"Send to Founder's Approval", FD_PEND:"Pending Founder's Approval", FD_OK:"Approved by Founders", FD_NO:"Rejected by Founders" },
   STATUS:{ HOLD:"On hold", DRAFT:"Draft", SUBMITTED:"Submitted", REJECTED:"Rejected", RESUBMITTED:"Resubmitted", APPROVED:"Approved" },
   SHARE:{ PCT:"Percentage (%)", AMT:"Amount (in Rs)" }
 };
@@ -379,7 +379,7 @@ const API = {
       return {role, id: role==="BH"?CFG.BH_USER : role==="FD"?CFG.FOUNDER_USER : "me", name:{MKT:"Preview Marketing user",GTM:"Preview GTM user",BH:"Venkata Aditya (preview)",FD:"Sales-Ops (preview)"}[role]}; }
     const r = await ZOHO.CRM.CONFIG.getCurrentUser(); const u = (r&&r.users&&r.users[0])||{};
     const hay = (((u.role||{}).name||"")+" "+((u.profile||{}).name||"")).toLowerCase();
-    let role = (CFG.MARKETING_KEYWORDS.some(w=>hay.includes(w)) || CFG.MARKETING_EMAILS.includes(String(u.email||"").toLowerCase())) ? "MKT" : "GTM";
+    let role = CFG.MARKETING_EMAILS.includes(String(u.email||"").toLowerCase()) ? "MKT" : "GTM";
     if(u.id===CFG.BH_USER) role = "BH"; if(u.id===CFG.FOUNDER_USER) role = "FD";
     return {role, id:u.id, name:u.full_name||""};
   },
@@ -504,7 +504,7 @@ function perms(){
     return p;
   }
   if(S.role==="MKT"){
-    if(isNew() || openDraft()){ p.edit = p.initEdit = p.finalEdit = true; p.actions = ["submit","submitZH"]; p.note = raisedByGTM() && !isNew() ? "Raised by GTM. Complete every field. Submit saves it; Submit to ZH sends it for approval." : "Submit saves it (Tag: None). Submit to ZH sends it for approval."; }
+    if(isNew() || openDraft()){ p.edit = p.initEdit = p.finalEdit = true; p.actions = (raisedByGTM() && !isNew()) ? ["mktReject","submit","submitZH"] : ["submit","submitZH"]; p.note = raisedByGTM() && !isNew() ? "Raised by GTM. Complete every field. Submit saves it; Submit to ZH sends it for approval." : "Submit saves it (Tag: None). Submit to ZH sends it for approval."; }
     else if(s===ST.REJECTED || s===ST.HOLD){ p.edit = p.finalEdit = true; p.actions = ["submit","submitZH"]; p.note = (s===ST.HOLD ? "On hold ("+(S.rec[C.holdBy]||"")+")" : "Rejected by "+(S.rec[C.rejBy]||"approver"))+". Update the final cost, then Submit to ZH."; }
     else p.note = statusNote();
     return p;
@@ -541,7 +541,7 @@ function render(){
   const notes = [];
   if(st()===ST.REJECTED && has(r[C.remarks])) notes.push(`<p class="note warn"><b>Rejected by ${esc(r[C.rejBy]||"")}:</b> ${esc(r[C.remarks])}</p>`);
   if(st()===ST.HOLD && has(r[C.remarks])) notes.push(`<p class="note warn"><b>On hold by ${esc(r[C.holdBy]||"")}:</b> ${esc(r[C.remarks])}</p>`);
-  if(st()===ST.APPROVED && r[C.sub]) notes.push(`<p class="note"><b>Sub Source ID:</b> ${esc(r[C.sub])}</p>`);
+  if(r[C.sub]) notes.push(`<p class="note"><b>Sub Source ID:</b> <b style="font-family:monospace;font-size:15px">${esc(r[C.sub])}</b> <button type="button" class="btn" data-copy="${esc(r[C.sub])}" style="padding:2px 10px;margin-left:6px">📋 Copy</button></p>`);
   $("notes").innerHTML = notes.join("");
   // tabs
   const costLabel = isBR() ? "Vendor" : "Cost";
@@ -673,6 +673,7 @@ function renderBar(p){
     if(S.tab!=="cost") b.push(`<button class="btn primary" data-act="next">Next →</button>`);
     else {
       b.push(`<button class="btn" data-act="back">← Back</button>`);
+      if(p.actions.includes("mktReject")) b.push(`<button class="btn" data-act="mktReject" style="color:var(--up);border-color:var(--up)">Reject</button>`);
       if(p.actions.includes("submit")) b.push(`<button class="btn" data-act="submit">Submit</button>`);
       if(p.actions.includes("submitZH")) b.push(`<button class="btn primary" data-act="submitZH">Submit to ZH</button>`);
       if(p.actions.includes("gtmSubmit")) b.push(`<button class="btn primary" data-act="gtmSubmit">Submit</button>`);
@@ -793,6 +794,8 @@ const ACT = {
   async gtmSubmit(){ const e = missing(); if(e.length) return fail(e);
     const o = payload(); o[C.status] = ST.DRAFT; o[C.tag] = T.MKT_PEND; const first = isNew();
     await commit(o, "Saved.", {title: first?"Request submitted":"Request updated", next:"Marketing will complete the details and send it for approval."}); },
+  async mktReject(){ const why = (window.prompt("Reason for rejecting (the GTM will see this):")||"").trim(); if(!why) return;
+    await commit({[C.tag]:T.MKT_NO, [C.status]:ST.REJECTED, [C.rejBy]:"Marketing", [C.remarks]:why}, "", {title:"Request rejected", next:"The GTM has been emailed with your reason."}); },
   async submit(){ await mktSubmit(false); },
   async submitZH(){ await mktSubmit(true); }
 };
@@ -801,7 +804,7 @@ function showDone(d){
   $("doneTitle").textContent = d.title;
   $("doneName").textContent = S.rec.Name || (isBR() ? "Partner branding" : "Event request");
   $("doneNum").textContent = (S.rec[C.number]||"") + (S.rec[C.sub] ? " · Sub Source ID "+S.rec[C.sub] : "");
-  $("doneNext").textContent = d.next;
+  $("doneNext").innerHTML = esc(d.next) + (S.rec[C.sub] ? `<br><button type="button" class="btn" data-copy="${esc(S.rec[C.sub])}" style="margin-top:8px">📋 Copy Sub Source ID</button>` : "");
 }
 
 /* ================= LOAD RECORD ================= */
@@ -835,6 +838,7 @@ document.addEventListener("click", e=>{
   const act = e.target.closest("[data-act]"); if(act && !act.disabled){ clearErr(); ACT[act.dataset.act](); return; }
   const tb = e.target.closest("[data-tab]"); if(tb){ S.tab = tb.dataset.tab; render(); return; }
   const sm = e.target.closest("[data-smode]"); if(sm){ const [set,m] = sm.dataset.smode.split("|"); S.share[set] = m; render(); return; }
+  const cp = e.target.closest("[data-copy]"); if(cp){ const v = cp.dataset.copy; (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(()=>toast("Copied "+v)).catch(()=>{ window.prompt("Copy the Sub Source ID:", v); }); return; }
   if(e.target.closest("#tlToggle")){ S.tlAll = !S.tlAll; renderTimeline(); return; }
   if(e.target.closest("#locBtn")){ useMyLocation(); return; }
   const lp = e.target.closest("[data-lpick]"); if(lp){ lookupPick(lp.dataset.lpick, lp.dataset.id); return; }
