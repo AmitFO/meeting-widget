@@ -216,6 +216,15 @@ input[type=file].in{font-size:12.5px;padding:5px 6px}
 @media (max-width:620px){.cost4{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
 .cost4 label.f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sharerow{display:flex;gap:6px;align-items:center}.sharerow > div{flex:1;min-width:0}.sharerow .mini{flex:0 0 auto}
+textarea.in.big{min-height:120px;overflow:hidden}
+.files{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
+.files li{display:flex;align-items:center;gap:8px;font-size:13px;border:1px solid var(--line-soft);border-radius:6px;padding:4px 8px;background:var(--field-off)}
+.files li .fn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.files li.del .fn{text-decoration:line-through;color:var(--muted)}
+.files li.new{background:transparent;border-style:dashed}
+.files .linkbtn{font-size:12.5px;white-space:nowrap}
+.files .rm{border:0;background:none;color:var(--up);cursor:pointer;font-size:12.5px;padding:0 2px;white-space:nowrap}
+.static .files{margin:0;width:100%}
 </style>
 </head>
 <body>
@@ -291,6 +300,7 @@ const CFG = {
   ZH_BY_ZONE:{"North 1":{id:"681278000000676466",name:"Vivek Mishra"},"East":{id:"681278000000676466",name:"Vivek Mishra"},"North 2":{id:"681278000000676433",name:"Suraj Agrahari"},"South":{id:"681278000000813134",name:"Swapnil Omprakash Mandhana"},"West":{id:"681278000000676418",name:"Hariom Shivhare"}},
   TAG:{ MKT_PEND:"Pending on Marketing", ZH_SEND:"Send to ZH Approval", ZH_PEND:"Pending ZH Approval", ZH_OK:"Approved by ZH", ZH_NO:"Rejected by ZH",
         BH_SEND:"Send to BH Approval", BH_PEND:"Pending BH Approval", BH_OK:"Approved by BH", BH_NO:"Rejected by BH",
+        BR_SEND:"Send to BH Recce Approval", BR_PEND:"Pending BH Recce Approval",
         MKT_NO:"Rejected by Marketing", FD_SEND:"Send to Founder's Approval", FD_PEND:"Pending Founder's Approval", FD_OK:"Approved by Founders", FD_NO:"Rejected by Founders" },
   STATUS:{ HOLD:"On hold", DRAFT:"Draft", SUBMITTED:"Submitted", REJECTED:"Rejected", RESUBMITTED:"Resubmitted", APPROVED:"Approved" },
   SHARE:{ PCT:"Percentage (%)", AMT:"Amount (in Rs)" }
@@ -320,20 +330,25 @@ const FIELDS = [
   {sec:"secBasic", k:"agenda", label:"Event proposal", api:"Event_Agenda", type:"file", req:true, gtm:true, show:EV},
   {sec:"secBasic", k:"photos", label:"Other attachments", api:"Photographs", type:"file", multiple:true, show:EV},
   {sec:"secBasic", k:"other", label:"Additional event details", api:"Other_Details", type:"textarea", show:EV},
-  // Partner Branding
-  {sec:"secBasic", k:"firm", label:"Firm name", api:"Firm_Name", type:"lookup", req:true, br:true, show:isBR},
-  {sec:"secBasic", k:"logo", label:"Firm logo", api:"Logo", type:"file", accept:"image/*", br:true, show:isBR},
-  {sec:"secBasic", k:"poc", label:"Firm POC name", api:"Partner_POC_Name", type:"text", req:true, br:true, show:isBR},
-  {sec:"secBasic", k:"pocm", label:"Firm mobile number", api:"POC_Mobile_Number", type:"phone", req:true, br:true, show:isBR},
-  {sec:"secBasic", k:"faddr", label:"Firm address", api:"Firm_Address", type:"textarea", req:true, br:true, show:isBR},
-  {sec:"secBasic", k:"fpin", label:"Zip code", api:"Zip_Code", type:"pinlk", req:true, br:true, show:isBR},
+  // Partner Branding: raised by GTM (Event tab)
+  {sec:"secBasic", k:"firm", label:"Partner name", api:"Firm_Name", type:"firm", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"poc", label:"Partner POC name", api:"Partner_POC_Name", type:"text", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"pocm", label:"Mobile number", api:"POC_Mobile_Number", type:"phone", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"faddr", label:"Address", api:"Firm_Address", type:"textarea", req:true, br:true, show:isBR},
   {sec:"secBasic", k:"fcity", label:"City", api:"City1", type:"citylk", req:true, br:true, show:isBR},
   {sec:"secBasic", k:"fstate", label:"State", api:"State1", type:"auto", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"fpin", label:"Pin code", api:"Zip_Code", type:"pinlk", req:true, br:true, show:isBR},
   {sec:"secBasic", k:"map", label:"Google Map location", api:"Google_Map_Location", type:"map", br:true, show:isBR},
-  {sec:"secBasic", k:"more", label:"Additional details", api:"More_Details", type:"textarea", br:true, show:isBR},
-  {sec:"brVendor", k:"recce", label:"Site recce report", api:"Site_recce_Report", type:"file", br:true, show:isBR},
+  {sec:"secBasic", k:"bpot", label:"Business potential", api:"Business_Potential", type:"int", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"logo", label:"Partner logo", api:"Logo", type:"file", accept:"image/*", br:true, show:isBR},
+  {sec:"secBasic", k:"oimg", label:"Office / site images", api:"Office_Images", type:"file", multiple:true, accept:"image/*", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"more", label:"Additional details", api:"More_Details", type:"textarea", big:true, br:true, show:isBR},
+  // Partner Branding: Marketing only, after the BH go-ahead (Vendor tab)
   {sec:"brVendor", k:"vendor", label:"Vendor name", api:"Vendor_Name", type:"text", req:true, br:true, show:isBR},
   {sec:"brVendor", k:"quote", label:"Quoted amount", api:"Quoted_Amount", type:"money", req:true, br:true, show:isBR},
+  {sec:"brVendor", k:"recce", label:"Site recce report", api:"Site_recce_Report", type:"file", req:true, br:true, show:isBR},
+  {sec:"brVendor", k:"qfile", label:"Quotation", api:"Quotation", type:"file", req:true, br:true, show:isBR},
+  {sec:"brVendor", k:"cdet", label:"Cost details", api:"Cost_details", type:"textarea", big:true, req:true, br:true, max:2000, ph:"One item per line, e.g.\nFlex 10×6 ft – ₹4,500\nGSB Board – ₹12,000", show:isBR},
   // Initial cost (first proposal)
   {sec:"init", k:"spons", label:"Sponsorship cost", api:"Sponsorship_Cost", type:"money", req:true, gtm:true, show:EV},
   {sec:"init", k:"ishare", label:"Teachmint contribution", type:"share", req:true, set:"init", show:isPE},
@@ -353,7 +368,7 @@ const FIELDS = [
 ];
 const SHARE_API = { init:{type:"Share_Type", pct:"Teachmint_Share_Percent", amt:"Teachmint_Share_Amount"}, final:{type:"Final_Share_Type", pct:"Final_TM_Share_Percent", amt:"Final_TM_Share_Amount"} };
 const W = {cat:2, sub:2, date:2, partner:4, pcontrib:2, name:4, attendee:2, address:6, city:2, state:2, pin:1, country:1, agenda:3, photos:3, other:6,
-  firm:4, logo:2, poc:3, pocm:3, faddr:6, fpin:2, fcity:2, fstate:2, map:6, more:6, recce:6, vendor:3, quote:3,
+  firm:4, poc:2, pocm:2, faddr:4, fcity:2, fstate:2, fpin:2, map:4, bpot:2, logo:3, oimg:3, more:6, vendor:3, quote:3, recce:3, qfile:3, cdet:6,
   spons:2, ishare:4, fpcontrib:2, prod:2, proc:2, gift:2, giftc:1, broq:2, broc:1, fspons:2, fshare:4, fprod:2, fproc:2};
 const byK = k => FIELDS.find(f=>f.k===k);
 const STATE_FIX = {"Andaman & Nicobar":"Andaman & Nicobar (UT)","Chandigarh":"Chandigarh (UT)","Jammu & Kashmir":"Jammu & Kashmir(UT)","Ladakh":"Ladakh (UT)","Lakshadweep":"Lakshadweep (UT)","Puducherry":"Puducherry (UT)"};
@@ -361,12 +376,14 @@ const toState = st => { const t = String(st||"").trim(); if(/^Uttar Pradesh\s*\d
 
 /* ================= STATE ================= */
 const S = {live:false, role:"MKT", user:{id:null,name:""}, recordId:null, rec:{}, files:{}, owner:null, zh:null, districtId:null, districtName:"",
-  ownerDirty:false, busy:false, view:"list", tab:"event", tl:null, tlAll:false, share:{init:"%", final:"%"}, done:null};
+  ownerDirty:false, busy:false, view:"list", tab:"event", tl:null, tlAll:false, share:{init:"%", final:"%"}, done:null, del:{}, myP:null};
 let V = {};
 
 /* ================= DATA (Zoho SDK or preview) ================= */
 const MOCK = {
-  partners:[{id:"a1",Account_Name:"Brightpath Learning Solutions",GST_Number:"01ABCDE1234F1Z5",UCI:"UCI-778"},{id:"a2",Account_Name:"Kashmir Edu Systems",GST_Number:"01KSHED4321K1Z2",UCI:"UCI-112"},{id:"a3",Account_Name:"Kanpur Smart Class (no GST)",GST_Number:"",UCI:"UCI-901"}],
+  partners:[{id:"a1",Account_Name:"Brightpath Learning Solutions",GST_Number:"01ABCDE1234F1Z5",UCI:"UCI-778",Onboarding_Stage:"Onboarded",Dealer_Name:"Rahul Gupta",Account_Phone:"+91 98765 43210",Billing_Street:"12, Residency Road",Billing_Street_2:"Near Bus Stand",Billing_City1:{id:"c1",name:"Jammu"},Billing_State4:{id:"s1",name:"Jammu & Kashmir"},Billing_Code:"180001"},
+            {id:"a2",Account_Name:"Kashmir Edu Systems",GST_Number:"01KSHED4321K1Z2",UCI:"UCI-112",Onboarding_Stage:"Onboarded",Dealer_Name:"Imran Bhat",Account_Phone:"9419012345",Billing_Street:"Lal Chowk",Billing_Street_2:"",Billing_City1:{id:"c1",name:"Jammu"},Billing_State4:{id:"s1",name:"Jammu & Kashmir"},Billing_Code:"190001"},
+            {id:"a3",Account_Name:"Kanpur Smart Class (no GST)",GST_Number:"",UCI:"UCI-901",Onboarding_Stage:"Prospect"}],
   cities:[{id:"c1",Name:"Jammu",State:{name:"Jammu & Kashmir"}},{id:"c2",Name:"Bengaluru",State:{name:"Karnataka"}},{id:"c3",Name:"Kanpur",State:{name:"Uttar Pradesh"}}],
   pincodes:[{id:"p1",Name:"180001",District:{id:"d1",name:"Jammu"}},{id:"p2",Name:"180004",District:{id:"d1",name:"Jammu"}},{id:"p3",Name:"560001",District:{id:"d2",name:"Bengaluru Urban"}}],
   districts:[{id:"d1",name:"Jammu",zone:"North 1",owner:{id:"u1",name:"District owner, Jammu"}},{id:"d2",name:"Bengaluru Urban",zone:"South",owner:{id:"u2",name:"District owner, Bengaluru"}}],
@@ -400,6 +417,36 @@ const API = {
     else { const r = await ZOHO.CRM.API.searchRecord({Entity:CFG.ACCOUNT_MODULE, Type:"word", Query:q, per_page:50}); rows = (r&&r.data)||[]; }
     return verified ? rows.filter(p=>has(p.GST_Number) && has(p.UCI)) : rows;   // partners must have GST + UCI
   },
+  /* Partner Branding: onboarded accounts where the user is the Account Owner, or is named as the Zonal Head */
+  async myPartners(){
+    if(S.myP) return S.myP;
+    let rows = [];
+    if(!S.live){ await wait(120); rows = MOCK.partners.filter(p=>p.Onboarding_Stage==="Onboarded"); }
+    else {
+      const e2 = t => String(t).replace(/[(),]/g,"\\$&"), seen = new Set();
+      const qs = ["((Owner:equals:"+S.user.id+")and(Onboarding_Stage:equals:Onboarded))"];
+      if(S.user.name) qs.push("((Zonal_Head:equals:"+e2(S.user.name)+")and(Onboarding_Stage:equals:Onboarded))");
+      for(const q of qs){
+        for(let page=1; page<=10; page++){
+          let r = null; try{ r = await ZOHO.CRM.API.searchRecord({Entity:CFG.ACCOUNT_MODULE, Type:"criteria", Query:q, page, per_page:200}); }catch(_){}
+          ((r&&r.data)||[]).forEach(a=>{ if(!seen.has(a.id)){ seen.add(a.id); rows.push(a); } });
+          if(!(r&&r.info&&r.info.more_records)) break;
+        }
+      }
+    }
+    rows.sort((a,b)=>String(a.Account_Name||"").localeCompare(String(b.Account_Name||"")));
+    return S.myP = rows;
+  },
+  async account(id){
+    if(!S.live) return structuredClone(MOCK.partners.find(p=>p.id===id)||null);
+    const r = await ZOHO.CRM.API.getRecord({Entity:CFG.ACCOUNT_MODULE, RecordID:id}); return (r&&r.data&&r.data[0])||null;
+  },
+  async fileBlob(fid){
+    const r = await ZOHO.CRM.API.getFile({id:fid});
+    if(r instanceof Blob) return r;
+    if(r && r.data instanceof Blob) return r.data;
+    return new Blob([r]);
+  },
   async lookupSearch(kind,q){
     if(!S.live){ await wait(120); const src = kind==="city"?MOCK.cities:MOCK.pincodes; return src.filter(r=>r.Name.toLowerCase().startsWith(q.toLowerCase())).slice(0,20); }
     const mod = kind==="city"?CFG.CITY_MODULE:CFG.PINCODE_MODULE, t = q.replace(/[(),]/g,"\\$&");
@@ -417,7 +464,10 @@ const API = {
   async save(data){
     if(!S.live){
       await wait(250);
-      for(const [a,fs] of Object.entries(S.filesApi||{})) data[a] = fs.map(f=>({File_Name__s:f.name}));
+      const cur = S.recordId ? (MOCK.rows.find(r=>r.id===S.recordId)||{}) : {};
+      const fApis = new Set(Object.keys(S.filesApi||{}).concat(Object.keys(S.delApi||{})));
+      for(const a of fApis){ const gone = new Set(S.delApi&&S.delApi[a]||[]);
+        data[a] = (cur[a]||[]).filter(x=>!gone.has(x.attachment_Id)).concat(((S.filesApi||{})[a]||[]).map(f=>{ const n = Math.random().toString(36).slice(2,8); return {File_Name__s:f.name, attachment_Id:"att"+n, File_Id__s:"fid"+n}; })); }
       ["partner","firm","city","pin","fcity","fpin"].forEach(k=>{ const api = byK(k).api; if(data[api] && V[k]) data[api] = {id:V[k].id, name:V[k].name}; });
       if(data.Owner && S.owner) data.Owner = Object.assign({},S.owner); if(data[C.zh] && S.zh) data[C.zh] = Object.assign({},S.zh);
       if(data[C.raisedBy]) data[C.raisedBy] = {id:S.user.id, name:S.user.name};
@@ -429,10 +479,12 @@ const API = {
       (MOCK.hist[row.id] = MOCK.hist[row.id]||[]).push({done_by:{name:S.user.name}, audited_time:now, action:isNew?"added":"updated", field_history:fh});
       return row.id;
     }
-    for(const [a,fs] of Object.entries(S.filesApi||{})){
-      const ids = [];
+    const fApis = new Set(Object.keys(S.filesApi||{}).concat(Object.keys(S.delApi||{})));
+    for(const a of fApis){
+      const ids = [], fs = (S.filesApi||{})[a]||[];
       for(const f of fs){ const u = await ZOHO.CRM.API.uploadFile({CONTENT_TYPE:"multipart", PARTS:[{headers:{"Content-Disposition":"file;"},content:"__FILE__"}], FILE:{fileParam:"content", file:f}});
         const row = u&&u.data&&u.data[0]; if(!row||!row.details) throw new Error("File upload failed: "+f.name); ids.push({file_id:row.details.id}); }
+      ((S.delApi||{})[a]||[]).forEach(aid=>ids.push({attachment_id:aid, _delete:null}));   // removed by Marketing
       if(ids.length) data[a] = ids;
     }
     const r = S.recordId ? await ZOHO.CRM.API.updateRecord({Entity:CFG.MODULE, APIData:Object.assign({id:S.recordId},data), Trigger:["workflow"]})
@@ -451,6 +503,9 @@ const has = v => Array.isArray(v) ? v.length>0 : (v&&typeof v==="object") ? !!v.
 const inr = n => "₹"+Math.round(n).toLocaleString("en-IN");
 const money = v => Math.round(num(v)).toLocaleString("en-IN");
 const fileNames = v => Array.isArray(v) ? v.map(x=>x.File_Name__s||x.name||"file").join(", ") : "";
+const savedFiles = k => Array.isArray(V[k]) ? V[k] : [];
+const keptFiles = k => savedFiles(k).filter(x=>!(S.del[k]&&S.del[k].has(x.attachment_Id)));
+const intFmt = v => has(v) ? Math.round(num(v)).toLocaleString("en-IN") : "";
 const reqOf = f => typeof f.req==="function" ? f.req() : !!f.req;
 const tagOf = r => (r && r[C.tag]) || "None";
 function ordinalDate(iso){ if(!iso) return ""; const d = new Date(iso+"T00:00:00"); if(isNaN(d)) return iso; const n=d.getDate(), s=(n%10===1&&n!==11)?"st":(n%10===2&&n!==12)?"nd":(n%10===3&&n!==13)?"rd":"th"; return n+s+" "+d.toLocaleString("en-GB",{month:"long"})+" "+d.getFullYear(); }
@@ -492,11 +547,34 @@ function mode(){   // "gtm" short form, "mkt" detailed form
 }
 const shown = f => {
   if(f.show && !f.show()) return false;
-  if(isBR()) return !!(f.br || f.k==="cat");
+  if(isBR()){ if(!(f.br || f.k==="cat")) return false; if(f.sec==="brVendor" && !vendorVisible()) return false; return true; }
   if(mode()==="gtm") return !!f.gtm;
   return true;
 };
+/* ---------- Partner Branding ----------
+   GTM raises → BH go-ahead (recce) → Pending on Marketing → Marketing adds vendor & cost → BH final approval → Approved */
+const brCostStage = () => has(S.rec.Vendor_Name) || has(S.rec.Quoted_Amount);   // a rejection after this point goes back to Marketing
+const vendorVisible = () => S.role!=="GTM" && (S.role==="MKT" || has(V.vendor) || has(V.quote));
+function permsBR(){
+  const p = {edit:false, initEdit:false, finalEdit:false, actions:[], note:"", brEvent:false, brVendor:false}, s = st(), t = tag();
+  const back = s===ST.REJECTED || s===ST.HOLD;
+  if(S.role==="GTM"){
+    if(isNew() || (back && !brCostStage() && raisedByGTM())){ p.edit = p.brEvent = true; p.actions = ["brSubmit"];
+      p.note = isNew() ? "Pick the partner; the details fill in from the account. Submit sends it to the BH for the go-ahead." : (s===ST.HOLD?"On hold":"Rejected by "+(S.rec[C.rejBy]||"BH"))+". Update the details and resubmit to the BH."; }
+    else p.note = statusNote();
+    return p;
+  }
+  if(S.role==="MKT"){
+    if(t===T.MKT_PEND || (back && brCostStage())){ p.edit = p.brVendor = true; p.actions = ["brSave","brSubmitBH"];
+      p.note = back ? (s===ST.HOLD?"On hold":"Rejected by "+(S.rec[C.rejBy]||"BH"))+" at the cost stage. Update the vendor and cost, then send it to the BH again." : "BH go-ahead received. Add the vendor, recce report, quotation and cost details, then send for BH final approval."; }
+    else p.note = statusNote();
+    return p;
+  }
+  p.note = statusNote();
+  return p;
+}
 function perms(){
+  if(isBR()) return permsBR();
   const p = {edit:false, initEdit:false, finalEdit:false, actions:[], note:""}, s = st();
   if(S.role==="GTM"){
     if(isNew() || (openDraft() && raisedByGTM())){ p.edit = p.initEdit = true; p.actions = ["gtmSubmit"]; p.note = "Fill the basic details and the sponsorship cost. Marketing completes the rest."; }
@@ -514,6 +592,14 @@ function perms(){
 }
 function statusNote(){
   const s = st(), t = tag();
+  if(isBR()){
+    if(t===T.BR_SEND||t===T.BR_PEND) return "With the BH for the go-ahead.";
+    if(t===T.MKT_PEND) return "BH go-ahead received. Pending on Marketing for the vendor and cost.";
+    if(t===T.BH_SEND||t===T.BH_PEND) return "With the BH for final approval.";
+    if(s===ST.APPROVED) return "Approved by the BH.";
+    if(s===ST.REJECTED) return "Rejected by "+(S.rec[C.rejBy]||"BH")+(brCostStage()?" at the cost stage.":" at the go-ahead stage.");
+    if(s===ST.HOLD) return "On hold.";
+  }
   if(t===T.FD_SEND||t===T.FD_PEND) return "With the Founder for approval.";
   if(s===ST.HOLD) return "On hold ("+(S.rec[C.holdBy]||"")+").";
   if(s===ST.APPROVED) return "Approved."+(S.rec[C.sub]?" Sub Source ID: "+S.rec[C.sub]:"");
@@ -529,8 +615,8 @@ function statusNote(){
 function render(){
   const p = perms(), r = S.rec;
   $("title").textContent = isBR() ? "Partner branding" : (isNew() ? "New request" : "Event request");
-  $("subtitle").textContent = "Domestic Event";
-  $("mid").innerHTML = `<div class="ev-name">${esc(isBR() ? ((V.firm&&V.firm.name)||"Firm name") : (V.name||"Event name"))}</div><div class="ev-owner">Event Owner – ${esc(S.owner?S.owner.name:"from the pin code")}</div>`;
+  $("subtitle").textContent = isBR() ? "Partner Branding" : "Domestic Event";
+  $("mid").innerHTML = `<div class="ev-name">${esc(isBR() ? ((V.firm&&V.firm.name)||"Partner name") : (V.name||"Event name"))}</div><div class="ev-owner">Event Owner – ${esc(S.owner?S.owner.name:"from the pin code")}</div>`;
   const ch = [`<span class="today">${new Date().toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})}</span>`];
   if(r[C.number]) ch.push(`<span class="chip"><b>${esc(r[C.number])}</b></span>`);
   if(r[C.status]) ch.push(`<span class="chip">${esc(r[C.status])}</span>`);
@@ -545,12 +631,13 @@ function render(){
   $("notes").innerHTML = notes.join("");
   // tabs
   const costLabel = isBR() ? "Vendor" : "Cost";
-  const tabs = [["event","Event"],["cost",costLabel]].concat(S.recordId ? [["time","Timeline"]] : []);
+  const tabs = [["event", isBR()?"Partner":"Event"]].concat(isBR() && !vendorVisible() ? [] : [["cost",costLabel]]).concat(S.recordId ? [["time","Timeline"]] : []);
   if(!tabs.some(t=>t[0]===S.tab)) S.tab = "event";
   $("tabs").innerHTML = tabs.map(([k,l])=>`<button type="button" class="tab" role="tab" data-tab="${k}" aria-selected="${S.tab===k}">${l}</button>`).join("");
   for(const k of ["event","cost","time"]) $("tab-"+k).classList.toggle("hidden", S.tab!==k);
   // event tab
-  const BR_ORDER = ["firm","logo","poc","pocm","faddr","fpin","fcity","fstate","map","more"];
+  const BR_ORDER = ["firm","poc","pocm","faddr","fcity","fstate","fpin","map","bpot","logo","oimg","more"];
+  $("basicH").textContent = isBR() ? "Partner details" : "Basic details";
   for(const sec of ["secType","secBasic"]){
     let list = FIELDS.filter(f=>f.sec===sec && shown(f));
     if(sec==="secBasic" && isBR()) list = BR_ORDER.map(k=>list.find(f=>f.k===k)).filter(Boolean);
@@ -559,7 +646,9 @@ function render(){
   renderCost(p);
   if(S.tab==="time") renderTimeline();
   renderBar(p);
+  growAll();
 }
+function growAll(){ document.querySelectorAll("textarea.big").forEach(t=>{ if(!t.offsetParent) return; t.style.height = "auto"; t.style.height = (t.scrollHeight+2)+"px"; }); }
 /* Cost screens
    A: Marketing raises it          → one set only (Initial). On submit it is copied to Final.
    B: Marketing completes GTM's    → GTM's Initial (read-only) + Final (Marketing fills) + counts
@@ -569,6 +658,7 @@ const caseA = () => S.role==="MKT" && (isNew() || (openDraft() && !raisedByGTM()
 const caseB = () => S.role==="MKT" && openDraft() && raisedByGTM() && !isNew();
 const activeSet = () => caseA() ? "init" : "final";
 function lockedField(f,p){
+  if(isBR()){ if(f.sec==="brVendor") return !p.brVendor; if(f.k==="cat") return !isNew(); return !p.brEvent; }
   if(f.sec==="init"){
     if(mode()==="gtm") return !p.initEdit;
     if(caseA()) return !p.edit;
@@ -626,28 +716,51 @@ function field(f, edit){
   if(!edit){
     let t = v;
     if(f.type==="money") t = has(v)?inr(num(v)):""; if(f.type==="date") t = ordinalDate(v);
-    if(["lookup","partner","citylk","pinlk"].includes(f.type)) t = v&&v.name; if(f.type==="file") t = fileNames(v);
+    if(["lookup","partner","firm","citylk","pinlk"].includes(f.type)) t = v&&v.name; if(f.type==="int") t = intFmt(v);
+    if(f.type==="file") return `<div class="${cls}"><span class="f">${esc(lbl)}</span>${savedFiles(f.k).length ? fileList(f.k,false) : `<div class="static">–</div>`}</div>`;
+    if(f.type==="textarea" && has(t)) return `<div class="${cls}"><span class="f">${esc(lbl)}</span><div class="static" style="white-space:pre-wrap;align-items:flex-start">${esc(t)}</div></div>`;
     if(f.type==="map" && has(v)) return `<div class="${cls}"><span class="f">${esc(lbl)}</span><div class="static"><a href="${esc(v)}" target="_blank" rel="noopener">Open in Google Maps</a></div></div>`;
     return `<div class="${cls}"><span class="f">${esc(lbl)}</span><div class="static">${has(t)?esc(t):"–"}</div></div>`;
   }
   let ctrl;
-  if(f.type==="category"||f.type==="subtype"){ const opts = f.type==="category"?CATS:EC_SUBS; ctrl = `<select class="in" id="${id}" data-k="${f.k}"><option value="">Select</option>${opts.map(o=>`<option ${v===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`; }
+  if(f.type==="category"||f.type==="subtype"){ const opts = f.type==="category" ? CATS.filter(c=>c!=="Partner Branding" || S.role!=="MKT") : EC_SUBS; ctrl = `<select class="in" id="${id}" data-k="${f.k}"><option value="">Select</option>${opts.map(o=>`<option ${v===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`; }
   else if(f.type==="select") ctrl = `<select class="in" id="${id}" data-k="${f.k}"><option value="">Select</option>${f.options.map(o=>`<option ${v===o?"selected":""}>${esc(o)}</option>`).join("")}</select>`;
-  else if(f.type==="file"){ const sv = fileNames(v), pend = (S.files[f.k]||[]).map(x=>x.name).join(", "); ctrl = `<input class="in" type="file" id="${id}" data-file="${f.k}" ${f.multiple?"multiple":""} ${f.accept?`accept="${f.accept}"`:""}>${sv?`<p class="cellnote">Saved: ${esc(sv)}</p>`:""}${pend?`<p class="cellnote">To upload: ${esc(pend)}</p>`:""}`; }
+  else if(f.type==="file") ctrl = `<input class="in" type="file" id="${id}" data-file="${f.k}" ${f.multiple?"multiple":""} ${f.accept?`accept="${f.accept}"`:""}>${fileList(f.k, S.role==="MKT")}`;
+  else if(f.type==="firm") ctrl = `<div class="typeahead"><input class="in" id="${id}" data-pq="${f.k}" autocomplete="off" placeholder="Search your onboarded partners" value="${esc((v&&v.name)||V["_pq_"+f.k]||"")}"><ul class="ta-list hidden" id="pl_${f.k}"></ul></div>`;
   else if(f.type==="lookup"||f.type==="partner") ctrl = `<div class="typeahead"><input class="in" id="${id}" data-pq="${f.k}" autocomplete="off" placeholder="${f.type==="partner"?"Search partners (GST + UCI verified)":"Search accounts"}" value="${esc((v&&v.name)||V["_pq_"+f.k]||"")}"><ul class="ta-list hidden" id="pl_${f.k}"></ul></div>`;
   else if(f.type==="citylk"||f.type==="pinlk"){ const kind = f.type==="citylk"?"city":"pin"; ctrl = `<div class="typeahead"><input class="in" id="${id}" data-lq="${f.k}" autocomplete="off" ${kind==="pin"?'inputmode="numeric" maxlength="6" placeholder="Type 3+ digits"':'placeholder="Type to search"'} value="${esc((v&&v.name)||V["_lq_"+f.k]||"")}"><ul class="ta-list hidden" id="ll_${f.k}"></ul></div>${kind==="pin"&&S.districtName&&v&&v.id?`<p class="cellnote">${esc(S.districtName)}</p>`:""}`; }
   else if(f.type==="auto") ctrl = `<input class="in" id="${id}" value="${esc(v)}" readonly tabindex="-1" placeholder="From city">`;
-  else if(f.type==="textarea") ctrl = `<textarea class="in" id="${id}" data-k="${f.k}" rows="2">${esc(v)}</textarea>`;
+  else if(f.type==="textarea") ctrl = `<textarea class="in${f.big?" big":""}" id="${id}" data-k="${f.k}" rows="${f.big?5:2}" ${f.max?`maxlength="${f.max}"`:""} ${f.ph?`placeholder="${esc(f.ph)}"`:""}>${esc(v)}</textarea>`+(f.max?`<p class="cellnote">${String(v||"").length} / ${f.max} characters</p>`:"");
   else if(f.type==="map") ctrl = `<div class="maprow"><input class="in" id="${id}" data-k="map" type="url" value="${esc(v)}" placeholder="Paste a Google Maps link"><button type="button" class="btn" id="locBtn">Use my location</button>${has(v)?`<a class="btn" href="${esc(v)}" target="_blank" rel="noopener">Open map</a>`:""}</div>`;
   else {
-    const typ = f.type==="date"?"date":f.type==="phone"?"tel":"text", im = ["money","count","phone"].includes(f.type)?'inputmode="numeric"':"";
-    const shownV = f.type==="money" && has(v) ? money(v) : v;
+    const typ = f.type==="date"?"date":f.type==="phone"?"tel":"text", im = ["money","count","phone","int"].includes(f.type)?'inputmode="numeric"':"";
+    const shownV = f.type==="money" && has(v) ? money(v) : f.type==="int" ? intFmt(v) : v;
     const inp = `<input class="in" id="${id}" data-k="${f.k}" type="${typ}" value="${esc(shownV)}" ${im} ${f.ph?`placeholder="${esc(f.ph)}"`:""} ${f.type==="count"?'placeholder="0"':""}>`;
     ctrl = f.type==="money" ? `<div class="money">${inp}</div>` : inp;
   }
   let help = f.help||"";
   if((f.k==="spons"||f.k==="fspons") && (isPE()||isCO())){ const set = f.k==="spons"?"init":"final", amt = tmSponsorship(set); help = num(V[f.k]) ? "Cost to Teachmint: "+inr(amt) : "Cost to Teachmint is shown here"; }
   return `<div class="${cls}">${label}${ctrl}${help?`<p class="cellnote">${esc(help)}</p>`:""}</div>`;
+}
+/* Saved files: everyone can open them; Marketing can remove them (applied on save). New picks are listed too. */
+function fileList(k, removable){
+  const saved = savedFiles(k), pend = S.files[k]||[], del = S.del[k]||new Set();
+  if(!saved.length && !pend.length) return "";
+  const rows = saved.map((x,i)=>{ const gone = del.has(x.attachment_Id);
+    return `<li class="${gone?"del":""}"><span class="fn" title="${esc(x.File_Name__s||"file")}">📎 ${esc(x.File_Name__s||"file")}</span><button type="button" class="linkbtn" data-view="${k}|${i}">View</button>${removable && x.attachment_Id ? `<button type="button" class="rm" data-rm="${k}|${esc(x.attachment_Id)}">${gone?"Undo":"✕ Remove"}</button>`:""}</li>`; })
+    .concat(pend.map(x=>`<li class="new"><span class="fn">⬆ ${esc(x.name)}</span><span class="cellnote" style="margin:0">uploads on save</span></li>`));
+  return `<ul class="files">${rows.join("")}</ul>`;
+}
+async function viewFile(k, i){
+  const x = savedFiles(k)[+i]; if(!x) return;
+  if(!S.live){ toast("Preview only: files open from CRM"); return; }
+  if(!x.File_Id__s){ toast("This file can only be opened from the CRM record."); return; }
+  toast("Opening "+(x.File_Name__s||"file")+"…");
+  try{
+    const blob = await API.fileBlob(x.File_Id__s), url = URL.createObjectURL(blob), a = document.createElement("a");
+    a.href = url; a.target = "_blank"; a.rel = "noopener"; if(!/^image\/|pdf/.test(blob.type||"")) a.download = x.File_Name__s||"file";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 60000);
+  }catch(err){ toast("Couldn’t open the file. Open it from the CRM record."); }
 }
 function shareCtrl(f, edit){
   const set = f.set, sh = V[f.k]||{}, amtMode = S.share[set]==="₹";
@@ -670,9 +783,12 @@ function renderSheet(c, set){
 function renderBar(p){
   const b = [];
   if(p.actions.length){
-    if(S.tab!=="cost") b.push(`<button class="btn primary" data-act="next">Next →</button>`);
+    if(S.tab!==lastTab()) b.push(`<button class="btn primary" data-act="next">Next →</button>`);
     else {
-      b.push(`<button class="btn" data-act="back">← Back</button>`);
+      if(lastTab()==="cost") b.push(`<button class="btn" data-act="back">← Back</button>`);
+      if(p.actions.includes("brSubmit")) b.push(`<button class="btn primary" data-act="brSubmit">${isNew()?"Submit to BH":"Resubmit to BH"}</button>`);
+      if(p.actions.includes("brSave")) b.push(`<button class="btn" data-act="brSave">Save</button>`);
+      if(p.actions.includes("brSubmitBH")) b.push(`<button class="btn primary" data-act="brSubmitBH">Send for BH approval</button>`);
       if(p.actions.includes("mktReject")) b.push(`<button class="btn" data-act="mktReject" style="color:var(--up);border-color:var(--up)">Reject</button>`);
       if(p.actions.includes("submit")) b.push(`<button class="btn" data-act="submit">Submit</button>`);
       if(p.actions.includes("submitZH")) b.push(`<button class="btn primary" data-act="submitZH">Submit to ZH</button>`);
@@ -683,6 +799,7 @@ function renderBar(p){
   $("btns").querySelectorAll("button").forEach(x=>x.disabled = S.busy);
   if(!$("msg").classList.contains("err")) $("msg").textContent = p.note;
 }
+function lastTab(){ return isBR() && S.role==="GTM" ? "event" : "cost"; }
 function renderTimeline(){
   const el = $("timeline");
   if(S.tl===null){ el.innerHTML = `<p class="sub">Loading history…</p>`; return; }
@@ -714,14 +831,16 @@ function missing(tabOnly){
       if(f.sec==="init" && !caseA() && !(caseB() && DETAIL_KEYS.includes(f.k))) continue;
     }
     if(f.k==="sub" && isPE()) continue;
+    if(isBR() && lockedField(f, perms())) continue;
     let ok;
     if(f.type==="share"){ const sh = V[f.k]||{}; ok = S.share[f.set]==="₹" ? has(sh.amt) : has(sh.pct); }
-    else if(f.type==="file") ok = has(V[f.k]) || (S.files[f.k]&&S.files[f.k].length);
+    else if(f.type==="file") ok = keptFiles(f.k).length>0 || (S.files[f.k]&&S.files[f.k].length);
     else ok = has(V[f.k]);
     if(!ok){ out.push((f.sec==="final"&&!caseA()?"final ":"")+f.label.toLowerCase()); if(!S.firstMissing) S.firstMissing = f; }
   }
   if(isCO()) [["spons","pcontrib"],["fspons","fpcontrib"]].forEach(([a,b])=>{ if(shown(byK(b)) && has(V[b]) && num(V[b])>num(V[a])) out.push("a partner contribution no higher than the sponsorship"); });
   if(shown(byK("pocm")) && has(V.pocm) && String(V.pocm).replace(/\D/g,"").length<10) out.push("a 10-digit mobile number");
+  if(shown(byK("cdet")) && String(V.cdet||"").length>2000) out.push("cost details under 2,000 characters");
   return out;
 }
 function fail(list){
@@ -738,8 +857,8 @@ function payload(){
     if(lockedField(f, perms())) continue;
     let v = V[f.k];
     if(f.k==="sub" && isPE()) v = "Partner Enablement Event";
-    if(["lookup","partner","citylk","pinlk"].includes(f.type)) v = v&&v.id ? {id:v.id} : null;
-    else if(f.type==="money"||f.type==="count") v = has(v) ? num(v) : null;
+    if(["lookup","partner","firm","citylk","pinlk"].includes(f.type)) v = v&&v.id ? {id:v.id} : null;
+    else if(f.type==="money"||f.type==="count"||f.type==="int") v = has(v) ? num(v) : null;
     else if(f.type==="check") v = !!v;
     else if(!has(v)) v = null;
     o[f.api] = v;
@@ -760,8 +879,13 @@ function payload(){
     if(S.owner) o.Owner = {id:S.owner.id}; if(S.districtId) o[C.district] = {id:S.districtId}; if(S.zh) o[C.zh] = {id:S.zh.id};
   }
   if(isNew()){ if(S.user.id) o[C.raisedBy] = {id:S.user.id}; o[C.team] = S.role==="GTM" ? "GTM" : "Marketing"; }
-  const files = {}; for(const f of FIELDS) if(f.type==="file" && S.files[f.k] && S.files[f.k].length && shown(f)) files[f.api] = S.files[f.k];
-  S.filesApi = files;
+  const files = {}, dels = {}, pp = perms();
+  for(const f of FIELDS){
+    if(f.type!=="file" || !shown(f) || lockedField(f, pp)) continue;
+    if(S.files[f.k] && S.files[f.k].length) files[f.api] = S.files[f.k];
+    if(S.role==="MKT" && S.del[f.k] && S.del[f.k].size) dels[f.api] = Array.from(S.del[f.k]);
+  }
+  S.filesApi = files; S.delApi = dels;
   return o;
 }
 /* Marketing's own proposal: the Initial cost is copied to Final on submit */
@@ -773,7 +897,7 @@ function copyFinal(o){ if(isBR()) return;
 async function commit(data, okText, done){
   S.busy = true; render();
   try{
-    S.recordId = await API.save(data); S.files = {}; S.filesApi = null; S.ownerDirty = false;
+    S.recordId = await API.save(data); S.files = {}; S.filesApi = null; S.delApi = null; S.del = {}; S.ownerDirty = false;
     const fresh = await API.load(S.recordId); if(fresh && fresh.id) loadRecord(fresh);
     if(done) showDone(done); else toast(okText);
   }catch(err){ let m = err && err.message; if(!m){ try{ const d = (err&&err.data&&err.data[0])||err; m = (d.message||"")+(d.details?" "+JSON.stringify(d.details):"")||JSON.stringify(err); }catch(_){ m = String(err); } }
@@ -790,7 +914,14 @@ async function mktSubmit(toZH){
                            : {title:"Request submitted", next:"Tag: None. Open it and click Submit to ZH when you’re ready."});
 }
 const ACT = {
-  next(){ S.tab = "cost"; render(); window.scrollTo(0,0); },
+  next(){ S.tab = lastTab(); render(); window.scrollTo(0,0); },
+  async brSubmit(){ const e = missing(); if(e.length) return fail(e);
+    const re = !isNew(), o = payload(); o[C.status] = re ? ST.RESUBMITTED : ST.SUBMITTED; o[C.tag] = T.BR_SEND;
+    await commit(o, "", {title: re?"Request resubmitted":"Sent to the BH", next:"The BH go-ahead mail has gone out. Marketing takes it forward once the BH approves."}); },
+  async brSave(){ const o = payload(); await commit(o, "Saved."); },
+  async brSubmitBH(){ const e = missing(); if(e.length) return fail(e);
+    const re = st()===ST.REJECTED || st()===ST.HOLD, o = payload(); if(re) o[C.status] = ST.RESUBMITTED; o[C.tag] = T.BH_SEND;
+    await commit(o, "", {title: re?"Resent to the BH":"Sent for BH approval", next:"The BH final approval mail has gone out with the cost details."}); },
   back(){ S.tab = "event"; render(); window.scrollTo(0,0); },
   async gtmSubmit(){ const e = missing(); if(e.length) return fail(e);
     const o = payload(); o[C.status] = ST.DRAFT; o[C.tag] = T.MKT_PEND; const first = isNew();
@@ -819,7 +950,7 @@ function recToV(rec){
   return v;
 }
 function loadRecord(rec){
-  S.recordId = rec.id; S.rec = rec; V = recToV(rec);
+  S.recordId = rec.id; S.rec = rec; V = recToV(rec); S.del = {};
   S.share.init = rec[SHARE_API.init.type]===CFG.SHARE.AMT ? "₹" : "%";
   S.share.final = rec[SHARE_API.final.type]===CFG.SHARE.AMT ? "₹" : (rec[SHARE_API.final.type] ? "%" : S.share.init);
   if(V.cat==="Partner Event") V.sub = "Partner Enablement Event";
@@ -843,7 +974,10 @@ document.addEventListener("click", e=>{
   if(e.target.closest("#tlToggle")){ S.tlAll = !S.tlAll; renderTimeline(); return; }
   if(e.target.closest("#locBtn")){ useMyLocation(); return; }
   const lp = e.target.closest("[data-lpick]"); if(lp){ lookupPick(lp.dataset.lpick, lp.dataset.id); return; }
-  const pk = e.target.closest("[data-pick]"); if(pk){ V[pk.dataset.fk] = {id:pk.dataset.pick, name:pk.dataset.name}; V["_pq_"+pk.dataset.fk] = ""; clearErr(); render(); return; }
+  const pk = e.target.closest("[data-pick]"); if(pk){ const fk = pk.dataset.fk; V[fk] = {id:pk.dataset.pick, name:pk.dataset.name}; V["_pq_"+fk] = ""; clearErr(); render(); if(byK(fk).type==="firm") fillFromAccount(pk.dataset.pick); return; }
+  const fv = e.target.closest("[data-view]"); if(fv){ const [k,i] = fv.dataset.view.split("|"); viewFile(k,i); return; }
+  const rm = e.target.closest("[data-rm]"); if(rm){ const [k,aid] = rm.dataset.rm.split("|"); const set = S.del[k] = S.del[k]||new Set(); set.has(aid) ? set.delete(aid) : set.add(aid); clearErr(); render(); return; }
+  if(e.target.closest('[data-pq]')) return;
   const o = e.target.closest("[data-open]"); if(o){ openRecord(o.dataset.open); return; }
   const fb = e.target.closest("[data-filter]"); if(fb){ L.filter = fb.dataset.filter; L.page = 1; loadList(); return; }
   if(e.target.closest("#newBtn")){ newRecord(); return; }
@@ -866,23 +1000,27 @@ document.addEventListener("input", e=>{
   const f = byK(k);
   if(f && f.type==="money"){ const x = e.target.value.replace(/\D/g,""); V[k] = x; e.target.value = x?money(x):""; clearErr(); softEnd(); return; }
   if(f && f.type==="count"){ e.target.value = e.target.value.replace(/\D/g,"").slice(0,6); }
+  if(f && f.type==="int"){ const x = e.target.value.replace(/\D/g,"").slice(0,9); V[k] = x; e.target.value = x?intFmt(x):""; clearErr(); softEnd(); return; }
+  if(f && f.big){ V[k] = e.target.value; e.target.style.height = "auto"; e.target.style.height = (e.target.scrollHeight+2)+"px"; clearErr();
+    if(f.max){ const n = e.target.parentElement.querySelector(".cellnote"); if(n) n.textContent = e.target.value.length+" / "+f.max+" characters"; } return; }
   if(k==="pocm"){ e.target.value = e.target.value.replace(/[^\d+]/g,"").slice(0,13); }
   V[k] = e.target.value; clearErr(); soft();
 });
 document.addEventListener("change", e=>{
   const d = e.target.dataset||{};
-  if(d.file) S.files[d.file] = Array.from(e.target.files||[]);
+  if(d.file){ S.files[d.file] = Array.from(e.target.files||[]); clearErr(); render(); }
   if(d.chk){ V[d.chk] = e.target.checked; if(!e.target.checked){ if(d.chk==="gift") V.giftc = ""; if(d.chk==="broq") V.broc = ""; } render(); }
   if(e.target.tagName==="SELECT" && d.k){ V[d.k] = e.target.value; if(d.k==="cat") resetForCategory(V.cat); else { clearErr(); soft(); } }
 });
 function soft(){ const el = document.activeElement, id = el&&el.id, pos = el&&el.selectionStart; render(); if(id && $(id)){ $(id).focus(); try{ if(pos!=null) $(id).setSelectionRange(pos,pos); }catch(_){} } }
 function softEnd(){ const el = document.activeElement, id = el&&el.id; render(); if(id && $(id)){ const x = $(id); x.focus(); try{ x.setSelectionRange(x.value.length,x.value.length); }catch(_){} } }
+document.addEventListener("focusin", e=>{ const fk = e.target.dataset && e.target.dataset.pq; if(fk && byK(fk).type==="firm" && !(V[fk]&&V[fk].id)) onAccount(fk, e.target.value); });
 function clearErr(){ $("msg").classList.remove("err"); }
 let toastT; function toast(t){ if(!t) return; const el = $("toast"); el.textContent = t; el.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(()=>el.classList.add("hidden"),2600); }
 function resetForCategory(cat){
   const had = Object.keys(V).some(x=>!["cat","country"].includes(x) && has(V[x]) && !(typeof V[x]==="object" && !V[x].id && !Array.isArray(V[x])));
   V = {cat, country:"India", ishare:{}, fshare:{}}; if(cat==="Partner Event") V.sub = "Partner Enablement Event";
-  S.files = {}; S.share = {init:"%", final:"%"}; S.owner = null; S.zh = null; S.districtId = null; S.districtName = ""; S.ownerDirty = true; S.tab = "event";
+  S.files = {}; S.del = {}; S.share = {init:"%", final:"%"}; S.owner = null; S.zh = null; S.districtId = null; S.districtName = ""; S.ownerDirty = true; S.tab = "event";
   render(); if(had) toast("Category changed, so the other fields were cleared.");
 }
 function useMyLocation(){
@@ -893,12 +1031,43 @@ function useMyLocation(){
 /* accounts (Partner with GST + UCI, Firm) */
 let taT;
 function onAccount(fk,q){
+  if(byK(fk).type==="firm") return firmList(fk,q);
   V["_pq_"+fk] = q; V[fk] = null; clearTimeout(taT);
   const u0 = $("pl_"+fk); if(q.trim().length<2){ u0 && u0.classList.add("hidden"); return; }
   taT = setTimeout(async ()=>{ let list = []; try{ list = await API.accounts(q.trim(), byK(fk).type==="partner"); }catch(_){}
     const u = $("pl_"+fk); if(!u) return;
     u.innerHTML = list.length ? list.slice(0,8).map(p=>`<li><button type="button" data-fk="${fk}" data-pick="${esc(p.id)}" data-name="${esc(p.Account_Name)}">${esc(p.Account_Name)}</button></li>`).join("") : `<li class="sub" style="padding:7px 8px">${byK(fk).type==="partner"?"No partner with GST + UCI matches":"No account matches"} “${esc(q)}”</li>`;
     u.classList.remove("hidden"); },250);
+}
+/* Partner Branding: list only the user's onboarded partners, then fill the form from the account */
+function firmList(fk,q){
+  V["_pq_"+fk] = q; V[fk] = null; clearTimeout(taT);
+  taT = setTimeout(async ()=>{ let list = []; try{ list = await API.myPartners(); }catch(_){}
+    const t = q.trim().toLowerCase(), hits = t ? list.filter(p=>String(p.Account_Name||"").toLowerCase().includes(t)) : list;
+    const u = $("pl_"+fk); if(!u) return;
+    u.innerHTML = hits.length ? hits.slice(0,30).map(p=>`<li><button type="button" data-fk="${fk}" data-pick="${esc(p.id)}" data-name="${esc(p.Account_Name)}">${esc(p.Account_Name)}${p.Billing_City1&&p.Billing_City1.name?` <span class="sub">· ${esc(p.Billing_City1.name)}</span>`:""}</button></li>`).join("")
+      : `<li class="sub" style="padding:7px 8px">${list.length?"No onboarded partner matches “"+esc(q)+"”":"No onboarded partners where you are the Account Owner or Zonal Head"}</li>`;
+    u.classList.remove("hidden"); }, q ? 200 : 0);
+}
+async function fillFromAccount(id){
+  let a = null; try{ a = await API.account(id); }catch(_){}
+  if(!a || !(V.firm && V.firm.id===id)) return;
+  const s = x => x==null ? "" : String(x).trim();
+  let ph = s(a.Account_Phone).replace(/\D/g,""); if(ph.length>10) ph = ph.slice(-10);
+  V.poc = s(a.Dealer_Name); V.pocm = ph;
+  V.faddr = [s(a.Billing_Street), s(a.Billing_Street_2)].filter(Boolean).join(", ");
+  V.fcity = a.Billing_City1 && a.Billing_City1.id ? {id:a.Billing_City1.id, name:a.Billing_City1.name} : null; V._lq_fcity = "";
+  V.fstate = toState(a.Billing_State4 && a.Billing_State4.name);
+  V.fpin = null; V._lq_fpin = ""; S.districtId = null; S.districtName = ""; S.owner = null; S.zh = null;
+  const code = s(a.Billing_Code).replace(/\D/g,"");
+  render();
+  if(code.length===6){
+    let rows = []; try{ rows = await API.lookupSearch("pin", code); }catch(_){}
+    const m = rows.find(r=>r.Name===code);
+    if(m){ LQ.fpin = rows; await lookupPick("fpin", m.id); toast("Details filled from the account. Edit if needed."); return; }
+    V._lq_fpin = code; render(); toast("Pin code "+code+" isn’t mapped. Pick another pin code."); return;
+  }
+  toast("Details filled from the account. Add the pin code.");
 }
 /* City → State, Pin code → District (hidden) → Owner + ZH */
 let lqT; const LQ = {}; const STATE_OF = {city:"state", fcity:"fstate"};
@@ -923,13 +1092,14 @@ async function lookupPick(k,id){
 }
 
 /* ================= HOME LIST ================= */
-const FILTERS = [["all","All"],["pendmkt","Pending on Marketing"],["mine","Raised by me"],["zh","With ZH"],["bh","With BH"],["fd","With Founder"],["rejected","Rejected"],["hold","On hold"],["approved","Approved"]];
+const FILTERS = [["all","All"],["br","Partner Branding"],["pendmkt","Pending on Marketing"],["mine","Raised by me"],["zh","With ZH"],["bh","With BH"],["fd","With Founder"],["rejected","Rejected"],["hold","On hold"],["approved","Approved"]];
 const L = {filter:"all", q:"", page:1, more:false, rows:[], loading:false};
 let listSeq = 0, qT;
-const TAGS_OF = {zh:[T.ZH_SEND,T.ZH_PEND,T.ZH_OK], bh:[T.BH_SEND,T.BH_PEND], fd:[T.FD_SEND,T.FD_PEND]};
+const TAGS_OF = {zh:[T.ZH_SEND,T.ZH_PEND,T.ZH_OK], bh:[T.BH_SEND,T.BH_PEND,T.BR_SEND,T.BR_PEND], fd:[T.FD_SEND,T.FD_PEND]};
 function criteria(f){
   const c = [], e2 = t => String(t).replace(/[(),]/g,"\\$&"), anyOf = (fld,vals)=>"("+vals.map(v=>"("+fld+":equals:"+e2(v)+")").join("or")+")";
   if(f.filter==="pendmkt") c.push("(Event_Tag:equals:"+e2(T.MKT_PEND)+")");
+  if(f.filter==="br") c.push("(Event_Category:equals:Partner Branding)");
   if(f.filter==="mine") c.push("(Raised_by:equals:"+S.user.id+")");
   if(TAGS_OF[f.filter]) c.push(anyOf("Event_Tag", TAGS_OF[f.filter]));
   if(f.filter==="rejected") c.push("(Status:equals:Rejected)");
@@ -941,6 +1111,7 @@ function criteria(f){
 }
 function matches(r,f){
   if(f.filter==="pendmkt" && r.Event_Tag!==T.MKT_PEND) return false;
+  if(f.filter==="br" && r.Event_Category!=="Partner Branding") return false;
   if(f.filter==="mine" && !(r[C.raisedBy]&&r[C.raisedBy].id===S.user.id)) return false;
   if(TAGS_OF[f.filter] && !TAGS_OF[f.filter].includes(r.Event_Tag)) return false;
   if(f.filter==="rejected" && r.Status!==ST.REJECTED) return false;
@@ -962,13 +1133,13 @@ function renderList(){
   if(L.loading) body = `<tr><td colspan="6" class="empty">Loading requests…</td></tr>`;
   else if(L.error) body = `<tr><td colspan="6" class="empty">Couldn’t load requests: ${esc(L.error)}</td></tr>`;
   else if(!L.rows.length) body = `<tr><td colspan="6" class="empty">${L.filter==="all"&&!L.q?"No event requests yet. Click “+ New request” to raise one.":"No requests match this filter."}</td></tr>`;
-  else body = L.rows.map(r=>`<tr><td data-l="no">${esc(r.Event_Number||"–")}</td><td data-l="event" title="${esc(r.Name||"")}"><button type="button" class="open" data-open="${esc(r.id)}">${esc(r.Name||"Untitled")}</button></td><td data-l="date">${esc(ordinalDate(r.Event_Date)||"–")}</td><td data-l="owner">${esc((r.Owner&&r.Owner.name)||"–")}</td><td data-l="status">${r.Status?`<span class="chip">${esc(r.Status)}</span>`:"–"}</td><td data-l="tag" title="${esc(tagOf(r))}">${esc(tagOf(r))}</td></tr>`).join("");
+  else body = L.rows.map(r=>`<tr><td data-l="no">${esc(r.Event_Number||"–")}</td><td data-l="event" title="${esc(r.Name||"")}"><button type="button" class="open" data-open="${esc(r.id)}">${esc(r.Name||"Untitled")}</button></td><td data-l="date">${esc(ordinalDate(r.Event_Date || (r.Event_Category==="Partner Branding" && r.Created_Time ? String(r.Created_Time).slice(0,10) : ""))||"–")}</td><td data-l="owner">${esc((r.Owner&&r.Owner.name)||"–")}</td><td data-l="status">${r.Status?`<span class="chip">${esc(r.Status)}</span>`:"–"}</td><td data-l="tag" title="${esc(tagOf(r))}">${esc(tagOf(r))}</td></tr>`).join("");
   $("list").innerHTML = head+"<tbody>"+body+"</tbody>";
   $("pageInfo").textContent = L.rows.length ? "Page "+L.page : "";
   $("prevPg").disabled = L.page<=1||L.loading; $("nextPg").disabled = !L.more||L.loading;
 }
 function show(v){ S.view = v; ["list","form","done"].forEach(x=>$(x+"View").classList.toggle("hidden", x!==v)); $("bar").classList.toggle("hidden", v!=="form"); window.scrollTo(0,0); }
-function blank(){ S.recordId = null; S.rec = {}; V = {country:"India", ishare:{}, fshare:{}}; S.files = {}; S.owner = null; S.zh = null; S.districtId = null; S.districtName = ""; S.ownerDirty = false; S.share = {init:"%", final:"%"}; S.tab = "event"; S.tl = null; clearErr(); }
+function blank(){ S.recordId = null; S.rec = {}; V = {country:"India", ishare:{}, fshare:{}}; S.files = {}; S.owner = null; S.zh = null; S.districtId = null; S.districtName = ""; S.ownerDirty = false; S.share = {init:"%", final:"%"}; S.tab = "event"; S.tl = null; S.del = {}; clearErr(); }
 function showList(){ show("list"); loadList(); }
 function newRecord(){ blank(); show("form"); render(); }
 async function openRecord(id){
