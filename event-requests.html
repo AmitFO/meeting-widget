@@ -493,7 +493,7 @@ const API = {
     for(const a of fApis){
       const ids = [], fs = (S.filesApi||{})[a]||[];
       for(const f of fs){ const u = await ZOHO.CRM.API.uploadFile({CONTENT_TYPE:"multipart", PARTS:[{headers:{"Content-Disposition":"file;"},content:"__FILE__"}], FILE:{fileParam:"content", file:f}});
-        const row = u&&u.data&&u.data[0]; if(!row||!row.details) throw new Error("File upload failed: "+f.name); ids.push(IMG_APIS.has(a) ? {File_Id__s:row.details.id} : {file_id:row.details.id}); }
+        const row = u&&u.data&&u.data[0]; if(!row||!row.details) throw new Error("File upload failed: "+f.name); ids.push(IMG_APIS.has(a) ? {Encrypted_Id:row.details.id} : {file_id:row.details.id}); }   // image fields need Encrypted_Id
       ((S.delApi||{})[a]||[]).forEach(aid=>ids.push(IMG_APIS.has(a) ? {id:aid, _delete:null} : {attachment_id:aid, _delete:null}));   // removed by Marketing
       if(ids.length) data[a] = ids;
     }
