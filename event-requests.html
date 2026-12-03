@@ -225,6 +225,14 @@ textarea.in.big{min-height:120px;overflow:hidden}
 .files .linkbtn{font-size:12.5px;white-space:nowrap}
 .files .rm{border:0;background:none;color:var(--up);cursor:pointer;font-size:12.5px;padding:0 2px;white-space:nowrap}
 .static .files{margin:0;width:100%}
+.files .thumb{width:34px;height:34px;object-fit:cover;border-radius:4px;border:1px solid var(--line);cursor:pointer;flex:0 0 auto}
+.pv{position:fixed;inset:0;background:rgba(0,0,0,.72);z-index:50;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:16px}
+.pv-bar{width:min(900px,100%);display:flex;justify-content:space-between;align-items:center;gap:10px;color:#fff;font-size:13.5px;margin-bottom:8px}
+.pv-bar span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pv-bar .btn{padding:5px 12px}
+.pv-body{width:min(900px,100%);height:min(78vh,900px);background:var(--surface);border-radius:8px;display:flex;align-items:center;justify-content:center;overflow:auto}
+.pv-body img{max-width:100%;max-height:100%;object-fit:contain}
+.pv-body iframe{width:100%;height:100%;border:0;background:#fff}
 </style>
 </head>
 <body>
@@ -286,6 +294,7 @@ textarea.in.big{min-height:120px;overflow:hidden}
   <div class="bar-in"><p class="msg" id="msg" aria-live="polite"></p><div class="btns" id="btns"></div></div>
 </div>
 <div class="toast hidden" id="toast" role="status"></div>
+<div class="pv hidden" id="pv" role="dialog" aria-modal="true" aria-label="File preview"><div class="pv-bar"><span id="pvName"></span><span><a class="btn" id="pvDl" download>Download</a> <button type="button" class="btn" id="pvClose">✕ Close</button></span></div><div class="pv-body" id="pvBody"></div></div>
 
 <script>
 /* ================= CONFIG ================= */
@@ -502,7 +511,9 @@ const num = v => { const n = parseFloat(String(v==null?"":v).replace(/,/g,"")); 
 const has = v => Array.isArray(v) ? v.length>0 : (v&&typeof v==="object") ? !!v.id : (v!==undefined && v!==null && String(v).trim()!=="");
 const inr = n => "₹"+Math.round(n).toLocaleString("en-IN");
 const money = v => Math.round(num(v)).toLocaleString("en-IN");
-const fileNames = v => Array.isArray(v) ? v.map(x=>x.File_Name__s||x.name||"file").join(", ") : "";
+const fileNames = v => Array.isArray(v) ? v.map(x=>(x.File_Name__s||x.file_Name||x.name||"file")).join(", ") : "";
+const fName = x => (x && (x.File_Name__s || x.file_Name || x.name)) || "file";
+const fId = x => (x && (x.File_Id__s || x.file_Id)) || "";
 const savedFiles = k => Array.isArray(V[k]) ? V[k] : [];
 const keptFiles = k => savedFiles(k).filter(x=>!(S.del[k]&&S.del[k].has(x.attachment_Id)));
 const intFmt = v => has(v) ? Math.round(num(v)).toLocaleString("en-IN") : "";
@@ -742,25 +753,45 @@ function field(f, edit){
   if((f.k==="spons"||f.k==="fspons") && (isPE()||isCO())){ const set = f.k==="spons"?"init":"final", amt = tmSponsorship(set); help = num(V[f.k]) ? "Cost to Teachmint: "+inr(amt) : "Cost to Teachmint is shown here"; }
   return `<div class="${cls}">${label}${ctrl}${help?`<p class="cellnote">${esc(help)}</p>`:""}</div>`;
 }
-/* Saved files: everyone can open them; Marketing can remove them (applied on save). New picks are listed too. */
+/* Files
+   Saved (in CRM): everyone can View; Marketing can Remove (applied on save, with Undo).
+   Selected (not uploaded yet): View and Remove before saving. */
+const isImg = f => /^image\//.test(f.type||"") || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(f.name||"");
 function fileList(k, removable){
   const saved = savedFiles(k), pend = S.files[k]||[], del = S.del[k]||new Set();
   if(!saved.length && !pend.length) return "";
-  const rows = saved.map((x,i)=>{ const gone = del.has(x.attachment_Id);
-    return `<li class="${gone?"del":""}"><span class="fn" title="${esc(x.File_Name__s||"file")}">📎 ${esc(x.File_Name__s||"file")}</span><button type="button" class="linkbtn" data-view="${k}|${i}">View</button>${removable && x.attachment_Id ? `<button type="button" class="rm" data-rm="${k}|${esc(x.attachment_Id)}">${gone?"Undo":"✕ Remove"}</button>`:""}</li>`; })
-    .concat(pend.map(x=>`<li class="new"><span class="fn">⬆ ${esc(x.name)}</span><span class="cellnote" style="margin:0">uploads on save</span></li>`));
+  const rows = saved.map((x,i)=>{ const gone = del.has(x.attachment_Id), n = fName(x);
+    return `<li class="${gone?"del":""}"><span class="fn" title="${esc(n)}">📎 ${esc(n)}</span><button type="button" class="linkbtn" data-view="${k}|${i}">View</button>${removable && x.attachment_Id ? `<button type="button" class="rm" data-rm="${k}|${esc(x.attachment_Id)}">${gone?"Undo":"✕ Remove"}</button>`:""}</li>`; })
+    .concat(pend.map((x,i)=>{ const th = isImg(x) ? `<img class="thumb" alt="" data-pview="${k}|${i}" src="${thumbUrl(k,i,x)}">` : "";
+      return `<li class="new">${th}<span class="fn" title="${esc(x.name)}">⬆ ${esc(x.name)} <span class="cellnote" style="display:inline;margin:0">· not uploaded yet</span></span><button type="button" class="linkbtn" data-pview="${k}|${i}">View</button><button type="button" class="rm" data-prm="${k}|${i}">✕ Remove</button></li>`; }));
   return `<ul class="files">${rows.join("")}</ul>`;
 }
+/* object URLs for selected files, reused across renders */
+const PURL = new Map();
+function thumbUrl(k,i,f){ if(!PURL.has(f)) PURL.set(f, URL.createObjectURL(f)); return PURL.get(f); }
+function dropUrl(f){ const u = PURL.get(f); if(u){ URL.revokeObjectURL(u); PURL.delete(f); } }
+/* preview inside the widget (pop-ups are often blocked inside CRM) */
+let pvUrl = null;
+function openPreview(name, blob, keepUrl){
+  const url = keepUrl || URL.createObjectURL(blob); if(!keepUrl) pvUrl = url;
+  const type = blob.type || "", body = $("pvBody");
+  $("pvName").textContent = name; $("pvDl").href = url; $("pvDl").setAttribute("download", name);
+  if(/^image\//.test(type) || /\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) body.innerHTML = `<img alt="${esc(name)}" src="${url}">`;
+  else if(/pdf/.test(type) || /\.pdf$/i.test(name)) body.innerHTML = `<iframe title="${esc(name)}" src="${url}"></iframe>`;
+  else body.innerHTML = `<p class="sub" style="padding:20px;text-align:center">No preview for this file type.<br>Use <b>Download</b> to open it.</p>`;
+  $("pv").classList.remove("hidden");
+}
+function closePreview(){ $("pv").classList.add("hidden"); $("pvBody").innerHTML = ""; if(pvUrl){ URL.revokeObjectURL(pvUrl); pvUrl = null; } }
+function viewPending(k, i){ const f = (S.files[k]||[])[+i]; if(f) openPreview(f.name, f, thumbUrl(k,i,f)); }
+function removePending(k, i){ const list = S.files[k]||[], f = list[+i]; if(!f) return; dropUrl(f); list.splice(+i,1); if(!list.length) delete S.files[k]; clearErr(); render(); }
 async function viewFile(k, i){
   const x = savedFiles(k)[+i]; if(!x) return;
-  if(!S.live){ toast("Preview only: files open from CRM"); return; }
-  if(!x.File_Id__s){ toast("This file can only be opened from the CRM record."); return; }
-  toast("Opening "+(x.File_Name__s||"file")+"…");
-  try{
-    const blob = await API.fileBlob(x.File_Id__s), url = URL.createObjectURL(blob), a = document.createElement("a");
-    a.href = url; a.target = "_blank"; a.rel = "noopener"; if(!/^image\/|pdf/.test(blob.type||"")) a.download = x.File_Name__s||"file";
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(url), 60000);
-  }catch(err){ toast("Couldn’t open the file. Open it from the CRM record."); }
+  const name = fName(x), id = fId(x);
+  if(!S.live){ toast("Preview only: saved files open from CRM"); return; }
+  if(!id){ toast("This file can only be opened from the CRM record."); return; }
+  toast("Opening "+name+"…");
+  try{ const blob = await API.fileBlob(id); openPreview(name, blob); }
+  catch(err){ toast("Couldn’t open the file. Open it from the CRM record."); }
 }
 function shareCtrl(f, edit){
   const set = f.set, sh = V[f.k]||{}, amtMode = S.share[set]==="₹";
@@ -976,6 +1007,10 @@ document.addEventListener("click", e=>{
   const lp = e.target.closest("[data-lpick]"); if(lp){ lookupPick(lp.dataset.lpick, lp.dataset.id); return; }
   const pk = e.target.closest("[data-pick]"); if(pk){ const fk = pk.dataset.fk; V[fk] = {id:pk.dataset.pick, name:pk.dataset.name}; V["_pq_"+fk] = ""; clearErr(); render(); if(byK(fk).type==="firm") fillFromAccount(pk.dataset.pick); return; }
   const fv = e.target.closest("[data-view]"); if(fv){ const [k,i] = fv.dataset.view.split("|"); viewFile(k,i); return; }
+  const pv = e.target.closest("[data-pview]"); if(pv){ const [k,i] = pv.dataset.pview.split("|"); viewPending(k,i); return; }
+  const prm = e.target.closest("[data-prm]"); if(prm){ const [k,i] = prm.dataset.prm.split("|"); removePending(k,i); return; }
+  if(e.target.closest("#pvClose") || e.target.id==="pv"){ closePreview(); return; }
+  if(e.target.closest("#pvDl")) return;
   const rm = e.target.closest("[data-rm]"); if(rm){ const [k,aid] = rm.dataset.rm.split("|"); const set = S.del[k] = S.del[k]||new Set(); set.has(aid) ? set.delete(aid) : set.add(aid); clearErr(); render(); return; }
   if(e.target.closest('[data-pq]')) return;
   const o = e.target.closest("[data-open]"); if(o){ openRecord(o.dataset.open); return; }
@@ -1008,13 +1043,17 @@ document.addEventListener("input", e=>{
 });
 document.addEventListener("change", e=>{
   const d = e.target.dataset||{};
-  if(d.file){ S.files[d.file] = Array.from(e.target.files||[]); clearErr(); render(); }
+  if(d.file){ const f = byK(d.file), picked = Array.from(e.target.files||[]);
+    if(f && f.multiple){ const cur = S.files[d.file]||[]; S.files[d.file] = cur.concat(picked.filter(p=>!cur.some(c=>c.name===p.name && c.size===p.size))); }   // multi-file fields: add to the list
+    else { (S.files[d.file]||[]).forEach(dropUrl); S.files[d.file] = picked; }                                                         // single-file fields: replace
+    clearErr(); render(); }
   if(d.chk){ V[d.chk] = e.target.checked; if(!e.target.checked){ if(d.chk==="gift") V.giftc = ""; if(d.chk==="broq") V.broc = ""; } render(); }
   if(e.target.tagName==="SELECT" && d.k){ V[d.k] = e.target.value; if(d.k==="cat") resetForCategory(V.cat); else { clearErr(); soft(); } }
 });
 function soft(){ const el = document.activeElement, id = el&&el.id, pos = el&&el.selectionStart; render(); if(id && $(id)){ $(id).focus(); try{ if(pos!=null) $(id).setSelectionRange(pos,pos); }catch(_){} } }
 function softEnd(){ const el = document.activeElement, id = el&&el.id; render(); if(id && $(id)){ const x = $(id); x.focus(); try{ x.setSelectionRange(x.value.length,x.value.length); }catch(_){} } }
 document.addEventListener("focusin", e=>{ const fk = e.target.dataset && e.target.dataset.pq; if(fk && byK(fk).type==="firm" && !(V[fk]&&V[fk].id)) onAccount(fk, e.target.value); });
+document.addEventListener("keydown", e=>{ if(e.key==="Escape" && !$("pv").classList.contains("hidden")) closePreview(); });
 function clearErr(){ $("msg").classList.remove("err"); }
 let toastT; function toast(t){ if(!t) return; const el = $("toast"); el.textContent = t; el.classList.remove("hidden"); clearTimeout(toastT); toastT = setTimeout(()=>el.classList.add("hidden"),2600); }
 function resetForCategory(cat){
