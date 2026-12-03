@@ -350,7 +350,7 @@ const FIELDS = [
   {sec:"secBasic", k:"map", label:"Google Map location", api:"Google_Map_Location", type:"map", br:true, show:isBR},
   {sec:"secBasic", k:"bpot", label:"Business potential", api:"Business_Potential", type:"int", req:true, br:true, show:isBR},
   {sec:"secBasic", k:"logo", label:"Partner logo", api:"Logo", type:"file", accept:"image/*", br:true, show:isBR},
-  {sec:"secBasic", k:"oimg", label:"Office / site images", api:"Office_Images", type:"file", multiple:true, accept:"image/*", req:true, br:true, show:isBR},
+  {sec:"secBasic", k:"oimg", label:"Office / site images", api:"Office_Images", type:"file", img:true, max:10, multiple:true, accept:"image/*", req:true, br:true, show:isBR},
   {sec:"secBasic", k:"more", label:"Additional details", api:"More_Details", type:"textarea", big:true, br:true, show:isBR},
   // Partner Branding: Marketing only, after the BH go-ahead (Vendor tab)
   {sec:"brVendor", k:"vendor", label:"Vendor name", api:"Vendor_Name", type:"text", req:true, br:true, show:isBR},
@@ -380,6 +380,7 @@ const W = {cat:2, sub:2, date:2, partner:4, pcontrib:2, name:4, attendee:2, addr
   firm:4, poc:2, pocm:2, faddr:4, fcity:2, fstate:2, fpin:2, map:4, bpot:2, logo:3, oimg:3, more:6, vendor:3, quote:3, recce:3, qfile:3, cdet:6,
   spons:2, ishare:4, fpcontrib:2, prod:2, proc:2, gift:2, giftc:1, broq:2, broc:1, fspons:2, fshare:4, fprod:2, fproc:2};
 const byK = k => FIELDS.find(f=>f.k===k);
+const IMG_APIS = new Set(FIELDS.filter(f=>f.img).map(f=>f.api));   // image-upload fields (different save format)
 const STATE_FIX = {"Andaman & Nicobar":"Andaman & Nicobar (UT)","Chandigarh":"Chandigarh (UT)","Jammu & Kashmir":"Jammu & Kashmir(UT)","Ladakh":"Ladakh (UT)","Lakshadweep":"Lakshadweep (UT)","Puducherry":"Puducherry (UT)"};
 const toState = st => { const t = String(st||"").trim(); if(/^Uttar Pradesh\s*\d+$/i.test(t)) return "Uttar Pradesh"; return STATE_FIX[t] || t; };
 
@@ -476,7 +477,7 @@ const API = {
       const cur = S.recordId ? (MOCK.rows.find(r=>r.id===S.recordId)||{}) : {};
       const fApis = new Set(Object.keys(S.filesApi||{}).concat(Object.keys(S.delApi||{})));
       for(const a of fApis){ const gone = new Set(S.delApi&&S.delApi[a]||[]);
-        data[a] = (cur[a]||[]).filter(x=>!gone.has(x.attachment_Id)).concat(((S.filesApi||{})[a]||[]).map(f=>{ const n = Math.random().toString(36).slice(2,8); return {File_Name__s:f.name, attachment_Id:"att"+n, File_Id__s:"fid"+n}; })); }
+        data[a] = (cur[a]||[]).filter(x=>!gone.has(fKey(x))).concat(((S.filesApi||{})[a]||[]).map(f=>{ const n = Math.random().toString(36).slice(2,8); return {File_Name__s:f.name, attachment_Id:"att"+n, File_Id__s:"fid"+n}; })); }
       ["partner","firm","city","pin","fcity","fpin"].forEach(k=>{ const api = byK(k).api; if(data[api] && V[k]) data[api] = {id:V[k].id, name:V[k].name}; });
       if(data.Owner && S.owner) data.Owner = Object.assign({},S.owner); if(data[C.zh] && S.zh) data[C.zh] = Object.assign({},S.zh);
       if(data[C.raisedBy]) data[C.raisedBy] = {id:S.user.id, name:S.user.name};
@@ -492,8 +493,8 @@ const API = {
     for(const a of fApis){
       const ids = [], fs = (S.filesApi||{})[a]||[];
       for(const f of fs){ const u = await ZOHO.CRM.API.uploadFile({CONTENT_TYPE:"multipart", PARTS:[{headers:{"Content-Disposition":"file;"},content:"__FILE__"}], FILE:{fileParam:"content", file:f}});
-        const row = u&&u.data&&u.data[0]; if(!row||!row.details) throw new Error("File upload failed: "+f.name); ids.push({file_id:row.details.id}); }
-      ((S.delApi||{})[a]||[]).forEach(aid=>ids.push({attachment_id:aid, _delete:null}));   // removed by Marketing
+        const row = u&&u.data&&u.data[0]; if(!row||!row.details) throw new Error("File upload failed: "+f.name); ids.push(IMG_APIS.has(a) ? {File_Id__s:row.details.id} : {file_id:row.details.id}); }
+      ((S.delApi||{})[a]||[]).forEach(aid=>ids.push(IMG_APIS.has(a) ? {id:aid, _delete:null} : {attachment_id:aid, _delete:null}));   // removed by Marketing
       if(ids.length) data[a] = ids;
     }
     const r = S.recordId ? await ZOHO.CRM.API.updateRecord({Entity:CFG.MODULE, APIData:Object.assign({id:S.recordId},data), Trigger:["workflow"]})
@@ -513,9 +514,10 @@ const inr = n => "₹"+Math.round(n).toLocaleString("en-IN");
 const money = v => Math.round(num(v)).toLocaleString("en-IN");
 const fileNames = v => Array.isArray(v) ? v.map(x=>(x.File_Name__s||x.file_Name||x.name||"file")).join(", ") : "";
 const fName = x => (x && (x.File_Name__s || x.file_Name || x.name)) || "file";
+const fKey = x => (x && (x.attachment_Id || x.id)) || "";   // what Remove needs: attachment_Id (file fields) or id (image fields)
 const fId = x => (x && (x.File_Id__s || x.file_Id)) || "";
 const savedFiles = k => Array.isArray(V[k]) ? V[k] : [];
-const keptFiles = k => savedFiles(k).filter(x=>!(S.del[k]&&S.del[k].has(x.attachment_Id)));
+const keptFiles = k => savedFiles(k).filter(x=>!(S.del[k]&&S.del[k].has(fKey(x))));
 const intFmt = v => has(v) ? Math.round(num(v)).toLocaleString("en-IN") : "";
 const reqOf = f => typeof f.req==="function" ? f.req() : !!f.req;
 const tagOf = r => (r && r[C.tag]) || "None";
@@ -571,7 +573,7 @@ function permsBR(){
   const back = s===ST.REJECTED || s===ST.HOLD;
   if(S.role==="GTM"){
     if(isNew() || (back && !brCostStage() && raisedByGTM())){ p.edit = p.brEvent = true; p.actions = ["brSubmit"];
-      p.note = isNew() ? "Pick the partner; the details fill in from the account. Submit sends it to the BH for the go-ahead." : (s===ST.HOLD?"On hold":"Rejected by "+(S.rec[C.rejBy]||"BH"))+". Update the details and resubmit to the BH."; }
+      p.note = isNew() ? "Pick the partner and edit the details if incorrect. Submitting the request will move it to AV for approval." : (s===ST.HOLD?"On hold":"Rejected by "+(S.rec[C.rejBy]||"BH"))+". Update the details and resubmit to the BH."; }
     else p.note = statusNote();
     return p;
   }
@@ -760,8 +762,8 @@ const isImg = f => /^image\//.test(f.type||"") || /\.(png|jpe?g|gif|webp|bmp|svg
 function fileList(k, removable){
   const saved = savedFiles(k), pend = S.files[k]||[], del = S.del[k]||new Set();
   if(!saved.length && !pend.length) return "";
-  const rows = saved.map((x,i)=>{ const gone = del.has(x.attachment_Id), n = fName(x);
-    return `<li class="${gone?"del":""}"><span class="fn" title="${esc(n)}">📎 ${esc(n)}</span><button type="button" class="linkbtn" data-view="${k}|${i}">View</button>${removable && x.attachment_Id ? `<button type="button" class="rm" data-rm="${k}|${esc(x.attachment_Id)}">${gone?"Undo":"✕ Remove"}</button>`:""}</li>`; })
+  const rows = saved.map((x,i)=>{ const key = fKey(x), gone = del.has(key), n = fName(x);
+    return `<li class="${gone?"del":""}"><span class="fn" title="${esc(n)}">📎 ${esc(n)}</span><button type="button" class="linkbtn" data-view="${k}|${i}">View</button>${removable && key ? `<button type="button" class="rm" data-rm="${k}|${esc(key)}">${gone?"Undo":"✕ Remove"}</button>`:""}</li>`; })
     .concat(pend.map((x,i)=>{ const th = isImg(x) ? `<img class="thumb" alt="" data-pview="${k}|${i}" src="${thumbUrl(k,i,x)}">` : "";
       return `<li class="new">${th}<span class="fn" title="${esc(x.name)}">⬆ ${esc(x.name)} <span class="cellnote" style="display:inline;margin:0">· not uploaded yet</span></span><button type="button" class="linkbtn" data-pview="${k}|${i}">View</button><button type="button" class="rm" data-prm="${k}|${i}">✕ Remove</button></li>`; }));
   return `<ul class="files">${rows.join("")}</ul>`;
@@ -872,6 +874,7 @@ function missing(tabOnly){
   if(isCO()) [["spons","pcontrib"],["fspons","fpcontrib"]].forEach(([a,b])=>{ if(shown(byK(b)) && has(V[b]) && num(V[b])>num(V[a])) out.push("a partner contribution no higher than the sponsorship"); });
   if(shown(byK("pocm")) && has(V.pocm) && String(V.pocm).replace(/\D/g,"").length<10) out.push("a 10-digit mobile number");
   if(shown(byK("cdet")) && String(V.cdet||"").length>2000) out.push("cost details under 2,000 characters");
+  FIELDS.filter(f=>f.max && f.type==="file" && shown(f)).forEach(f=>{ if(keptFiles(f.k).length + (S.files[f.k]||[]).length > f.max) out.push("no more than "+f.max+" files in "+f.label.toLowerCase()); });
   return out;
 }
 function fail(list){
@@ -1044,7 +1047,9 @@ document.addEventListener("input", e=>{
 document.addEventListener("change", e=>{
   const d = e.target.dataset||{};
   if(d.file){ const f = byK(d.file), picked = Array.from(e.target.files||[]);
-    if(f && f.multiple){ const cur = S.files[d.file]||[]; S.files[d.file] = cur.concat(picked.filter(p=>!cur.some(c=>c.name===p.name && c.size===p.size))); }   // multi-file fields: add to the list
+    if(f && f.multiple){ const cur = S.files[d.file]||[]; let next = cur.concat(picked.filter(p=>!cur.some(c=>c.name===p.name && c.size===p.size)));
+      if(f.max){ const room = f.max - keptFiles(d.file).length; if(next.length > room){ next = next.slice(0, Math.max(0,room)); toast("Up to "+f.max+" files in "+f.label+". Extra files were skipped."); } }
+      S.files[d.file] = next; }   // multi-file fields: add to the list
     else { (S.files[d.file]||[]).forEach(dropUrl); S.files[d.file] = picked; }                                                         // single-file fields: replace
     clearErr(); render(); }
   if(d.chk){ V[d.chk] = e.target.checked; if(!e.target.checked){ if(d.chk==="gift") V.giftc = ""; if(d.chk==="broq") V.broc = ""; } render(); }
