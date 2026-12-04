@@ -571,7 +571,7 @@ const isPanel=code=>{
    name all the same way. Adding a new add-on or installation item
    later is a one-line change to the relevant list below.              */
 const ADDON_NAMES=[
-  "IDB Trolley with wheels",
+  "Teachmint X - Trolley Stand",
   "OPS (Windows)",
   "Euro",
   "OPS_i5_12thGEN_8_512GB_Euro_WIN",
@@ -1764,7 +1764,7 @@ function reopen(r){
 }
 
 const today=new Date();
-$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v40";
+$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v41";
 const dv=$("#i-validtill");
 function dtoggle(){const has=!!dv.value;dv.classList.toggle("empty",!has);$("#dph").classList.toggle("on",!has)}
 dv.addEventListener("input",dtoggle);
