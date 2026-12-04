@@ -386,7 +386,7 @@ input[type=date].empty::-webkit-datetime-edit{color:transparent}
       <ul class="tips">
         <li>Select the SKU.</li>
         <li>Add the discount % or the discounted price, then the quantity.</li>
-        <li>Tick ALL SKUS to cover every panel, and ANY QUANTITY when the quantity is not known.</li>
+        <li>Tick ALL PANELS to cover every panel, and ANY QUANTITY when the quantity is not known.</li>
         <li>Use Add SKU to include another line.</li>
       </ul>
       <div id="lines"></div>
@@ -563,6 +563,44 @@ const isPanel=code=>{
   return EXC.indexOf(c.toUpperCase())>-1;
 };
 
+/* ---- Add-on / Installation SKUs -------------------------------------
+   These are not panels and carry no code pattern of their own. Each is
+   matched by its exact Product Name in CRM (case/space-insensitive).
+   They are not a separate line type - the one "+ Add SKU" box and
+   search below accepts a panel code, an add-on name or an installation
+   name all the same way. Adding a new add-on or installation item
+   later is a one-line change to the relevant list below.              */
+const ADDON_NAMES=[
+  "IDB Trolley with wheels",
+  "OPS (Windows)",
+  "Euro",
+  "OPS_i5_12thGEN_8_512GB_Euro_WIN",
+  "Extended Warranty",
+  "Click X - Kit (40+1)",
+  "Remote Control",
+  "Microfiber Cloth",
+  "Stylus",
+  "USB B -Touch Cable",
+  "HDMI Cable",
+  "6 Ampere Power Cable",
+  "NFC Cards",
+  "UPS 1KvA",
+  "Microtek Legend 1000"
+];
+const INSTALL_NAMES=[
+  "Installation - 65\" and 75\"",
+  "Installation - 86\"",
+  "Installation - 98\""
+];
+const normSku=s=>(s||"").trim().toLowerCase();
+const ADDON_SET=ADDON_NAMES.map(normSku);
+const INSTALL_SET=INSTALL_NAMES.map(normSku);
+const isAddonName=n=>ADDON_SET.indexOf(normSku(n))>-1;
+const isInstallName=n=>INSTALL_SET.indexOf(normSku(n))>-1;
+/* One search box, one "+ Add SKU" button - a result is offered if it is
+   a panel, a listed add-on, or a listed installation item.            */
+const isKnownSku=o=>isPanel(o&&o.Product_Code)||isAddonName(o&&o.Product_Name)||isInstallName(o&&o.Product_Name);
+
 const S={route:null,ndMode:null,nd:null,to:[],cc:[],bcc:[],n:0,acc:null,dlr:null,sub:null,ready:false,editId:null,attempt:1};
 const inr=v=>"₹"+(+v||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
 const pct=v=>(+v||0).toFixed(5).replace(/0+$/,"").replace(/\.$/,"");
@@ -647,7 +685,7 @@ function combo(inp,list,module,render,onPick,sift){
         let out=rows;
         if(sift){ out=out.filter(sift) }
         draw(out.slice(0,30),
-          module==="Contacts" ? "No match \u2014 the name you typed will be used"
+          module==="Contacts" ? "No match — the name you typed will be used"
           : (sift&&rows.length&&!out.length) ? "No match you can pick here"
           : "No match in CRM");
       });
@@ -760,7 +798,7 @@ function openBrand(key){
       `<div class="ndhead"><button type="button" class="bk">&lsaquo; All distributors</button>
          <span class="tt">${brand.name}</span></div>`+
       `<div class="ndscroll">${rows}</div></div>`;
-  $("#ndPickWrap").innerHTML=shell('<div class="ndmsg">Loading branches\u2026</div>');
+  $("#ndPickWrap").innerHTML=shell('<div class="ndmsg">Loading branches…</div>');
   $("#ndPickWrap .bk").onclick=drawNdBrands;
 
   loadBranches(brand).then(list=>{
@@ -771,7 +809,7 @@ function openBrand(key){
     }
     const rows=list.map((b,i)=>
       `<button type="button" class="ndrow" data-i="${i}">
-         <span class="nm"><span class="ct">${brand.short} ${b.city||"\u2014"}</span>${b.gst?`<span class="gs">${b.gst}</span>`:""}</span>
+         <span class="nm"><span class="ct">${brand.short} ${b.city||"—"}</span>${b.gst?`<span class="gs">${b.gst}</span>`:""}</span>
        </button>`).join("");
     $("#ndPickWrap").innerHTML=shell(rows);
     $("#ndPickWrap .bk").onclick=drawNdBrands;
@@ -819,7 +857,7 @@ function applyRoute(route,ndMode,nd){
        Both are locked so the pair can only be changed together.      */
     acc.readOnly=true; acc.classList.add("ro");
     acc.value = S.ndMode==="specific"
-      ? S.nd.name+(S.nd.city?" \u2014 "+S.nd.city:"")
+      ? S.nd.name+(S.nd.city?" — "+S.nd.city:"")
       : "Any national distributor";
     $("#lbl-acc").textContent="Bill to";
     $("#gstinShow").textContent = (S.ndMode==="specific"&&S.nd.gst) ? ("GSTIN : "+S.nd.gst) : "";
@@ -864,7 +902,7 @@ document.addEventListener("keydown",e=>{if(e.key==="Escape"&&S.route)veil.classL
    offer anything else, and lineCheck refuses it if one ever gets in. */
 function refreshSkuMode(){
   $$(".li").forEach(l=>{
-    l.querySelector(".sku").placeholder="Search panels";
+    l.querySelector(".sku").placeholder="Search SKU, add-on or installation";
     const h=l.querySelector(".skuHint");
     if(h) h.style.display = l._all ? "none" : "";
   });
@@ -880,12 +918,12 @@ function addLine(){
         <label>SKU</label>
         <div style="position:absolute;right:0;top:0;display:flex;align-items:center;gap:12px">
           <label class="nocapTick" style="text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.02em;color:#8b93a1;cursor:pointer;user-select:none;white-space:nowrap;line-height:1;background:none;border:0;padding:0;width:auto;height:auto;border-radius:0"><input type="checkbox" class="nocap" style="width:13px;height:13px;margin:0;padding:0;flex:0 0 auto;accent-color:#7c3aed;cursor:pointer;height:13px;border-radius:0"> Any Quantity</label>
-          <label class="allTick" style="text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.02em;color:#8b93a1;cursor:pointer;user-select:none;white-space:nowrap;line-height:1;background:none;border:0;padding:0;width:auto;height:auto;border-radius:0"><input type="checkbox" class="allsku" style="width:13px;height:13px;margin:0;padding:0;flex:0 0 auto;accent-color:#7c3aed;cursor:pointer;height:13px;border-radius:0"> All SKUs</label>
+          <label class="allTick" style="text-transform:uppercase;display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:600;letter-spacing:.02em;color:#8b93a1;cursor:pointer;user-select:none;white-space:nowrap;line-height:1;background:none;border:0;padding:0;width:auto;height:auto;border-radius:0"><input type="checkbox" class="allsku" style="width:13px;height:13px;margin:0;padding:0;flex:0 0 auto;accent-color:#7c3aed;cursor:pointer;height:13px;border-radius:0"> All Panels</label>
         </div>
-        <input type="text" class="sku" placeholder="Search panels" autocomplete="off">
+        <input type="text" class="sku" placeholder="Search SKU, add-on or installation" autocomplete="off">
         <div class="anySku" style="display:none">Any product in the catalogue</div>
         <div class="lst"></div>
-        <div class="hint skuHint">Panel SKUs only</div>
+        <div class="hint skuHint">Panel, add-on or installation SKUs</div>
       </div>
       <div class="lnums">
         <div class="f lp-w hidePrice"><label>List Price</label><input type="text" class="lp num ro" value="—" readonly tabindex="-1"></div>
@@ -913,8 +951,8 @@ function addLine(){
   el._sku=null;
   combo(el.querySelector(".sku"),el.querySelector(".lst"),"Products",
     o=>`${o.Product_Name}${o.Product_Code?`<span class="sm">${o.Product_Code} · ${inr(o.Unit_Price||o.MRP||0)}</span>`:""}`,
-    o=>{el._sku=o?{id:o.id,name:o.Product_Name,code:o.Product_Code||"",price:+(o.Unit_Price||o.MRP||0)}:null;markQty(el)},
-    o=>isPanel(o.Product_Code));
+    o=>{el._sku=o?{id:o.id,name:o.Product_Name,code:o.Product_Code||"",price:+(o.Unit_Price||o.MRP||0)}:null;markQty(el);updateAllSkuAvail(el)},
+    isKnownSku);
   el.querySelector(".kill").onclick=()=>{if($$(".li").length===1)return;el.remove();renum();syncAllSku();paint()};
   el._drive="ed";
   el._all=false; el._nocap=false;
@@ -944,6 +982,21 @@ function addLine(){
   el.querySelector(".gt").addEventListener("blur",()=>{el._drive="ed";paint()});
   paint();
 }
+
+/* All Panels only ever means "every panel". The moment the SKU picked on
+   a line is an add-on or an installation item, that checkbox is hidden
+   for this line - Any Quantity stays available either way.           */
+function updateAllSkuAvail(l){
+  const s=l._sku;
+  const nonPanel=!!(s&&(isAddonName(s.name)||isInstallName(s.name)));
+  const wrap=l.querySelector(".allTick");
+  wrap.style.display = nonPanel ? "none" : "";
+  if(nonPanel && l.querySelector(".allsku").checked){
+    l.querySelector(".allsku").checked=false;
+    l.querySelector(".allsku").dispatchEvent(new Event("change"));
+  }
+  syncAllSku();
+}
 function qtyOk(l){
   if(l._nocap) return true;
   if(!l._sku && !l._all) return true;
@@ -958,7 +1011,8 @@ function renum(){$$(".li").forEach((l,i)=>l.querySelector(".sl").textContent=Str
 function syncAllSku(){
   const taken=$$(".li").some(l=>l._all);
   $$(".li").forEach(l=>{
-    const cb=l.querySelector(".allsku"), lb=l.querySelector(".allTick");
+    const cb=l.querySelector(".allsku");
+    const lb=l.querySelector(".allTick");
     const off=taken&&!cb.checked;
     cb.disabled=off;
     lb.style.opacity=off?".35":"1";
@@ -976,7 +1030,7 @@ function paint(){
       l.querySelector(".sa").style.width=(Math.min(exA,b,SC)/SC*100)+"%";
       l.querySelector(".se").style.width=(Math.max(0,Math.min(exA,b+SC)-b)/SC*100)+"%";
       l.querySelector(".tv").textContent=pct(exA)+"%";
-      l.querySelector(".gv").textContent="\u2014";
+      l.querySelector(".gv").textContent="—";
       return;
     }
     const q=Math.max(1,+l.querySelector(".qty").value||1);
@@ -1037,7 +1091,7 @@ function chips(){
   if(subText())p.push(["Ship to",subText()]);
   if($("#i-payment").value)p.push(["Pay",$("#i-payment").value]);
   if($("#i-zone").value)p.push(["Zone",$("#i-zone").value]);
-  $$(".li").forEach(l=>{if(l._all){p.push(["SKU","All SKUs"])}else if(l._sku){p.push(["SKU",l._sku.name])}});
+  $$(".li").forEach(l=>{if(l._all){p.push(["SKU","All Panels"])}else if(l._sku){p.push(["SKU",l._sku.name])}});
   const v=$("#i-validtill").value;
   if(v)p.push(["Till",new Date(v+"T00:00").toLocaleDateString("en-IN",{day:"numeric",month:"short"})]);
   const c=$("#combo");
@@ -1115,7 +1169,7 @@ function drawFiles(){
     const kb=Math.round(f.size/1024);
     const el=document.createElement("div");
     el.className="fchip";
-    el.innerHTML='<span class="fn"></span><span class="fsz">'+(kb>1024?(kb/1024).toFixed(1)+" MB":kb+" KB")+'</span><button type="button">\u00d7</button>';
+    el.innerHTML='<span class="fn"></span><span class="fsz">'+(kb>1024?(kb/1024).toFixed(1)+" MB":kb+" KB")+'</span><button type="button">×</button>';
     el.querySelector(".fn").textContent=f.name;
     el.querySelector("button").onclick=()=>{S.files.splice(i,1);drawFiles()};
     box.appendChild(el);
@@ -1204,7 +1258,7 @@ $$(".chips").forEach(box=>{
       const nm=U.byMail[a]||"";
       const c=document.createElement("span");
       c.className="chip";
-      c.innerHTML=(nm?`<span class="cnm">${nm}</span>`:a)+'<button type="button">\u00d7</button>';
+      c.innerHTML=(nm?`<span class="cnm">${nm}</span>`:a)+'<button type="button">×</button>';
       c.title=a;
       c.querySelector("button").onclick=ev=>{ev.stopPropagation();S[key].splice(i,1);draw()};
       box.insertBefore(c,inp);
@@ -1257,13 +1311,13 @@ $("#newReq").onclick=()=>{
 };
 function lineCheck(){
   const rows=$$(".li").filter(l=>l._sku||l._all);
-  if(!rows.length) return "Add a SKU, or tick All SKUs on a line";
+  if(!rows.length) return "Add a SKU, or tick All Panels on a line";
   if(!S.route) return "Choose how this order is billed";
   if(isND()&&S.ndMode==="specific"&&!S.nd) return "Pick the distributor branch";
   for(let i=0;i<rows.length;i++){
     const l=rows[i], n=l.querySelector(".sl").textContent;
-    if(l._sku&&!isPanel(l._sku.code)){
-      return "Line "+n+": only panel SKUs can be approved";
+    if(l._sku&&!(isPanel(l._sku.code)||isAddonName(l._sku.name)||isInstallName(l._sku.name))){
+      return "Line "+n+": SKU not recognised as a panel, add-on or installation item";
     }
     if(!l._nocap){
       const q=+l.querySelector(".qty").value||0;
@@ -1287,7 +1341,7 @@ $("#go2").onclick=()=>{
 };$("#back").onclick=()=>show(1);
 function review(){
   const r=$$(".li").filter(l=>l._sku||l._all).map(l=>
-    `${l._all?"All SKUs":l._sku.name} ${pct(+l.querySelector(".ed").value||0)}% ×${l._nocap?"no cap":l.querySelector(".qty").value}`);
+    `${l._all?"All Panels":l._sku.name} ${pct(+l.querySelector(".ed").value||0)}% ×${l._nocap?"no cap":l.querySelector(".qty").value}`);
   const nd=isND();
   const it=[
     ["Billing route", !S.route ? "—" : (nd ? (S.ndMode==="specific" ? "Through a specific distributor" : "Through any distributor") : "Direct billing")],
@@ -1431,8 +1485,8 @@ function qStart(){
   if(m>=9)        return new Date(y,9,1);
   return new Date(y,0,1);
 }
-const dmy=s=>{if(!s)return "\u2014";const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})};
-const partyOf=r=>(r.Sub_dealer&&r.Sub_dealer.name)||(r.Account_Name&&r.Account_Name.name)||"\u2014";
+const dmy=s=>{if(!s)return "—";const d=new Date(s);return isNaN(d)?s:d.toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"})};
+const partyOf=r=>(r.Sub_dealer&&r.Sub_dealer.name)||(r.Account_Name&&r.Account_Name.name)||"—";
 
 function grab(entity){
   return ZOHO.CRM.API.getAllRecords({Entity:entity,sort_by:"Created_Time",sort_order:"desc",per_page:200,page:1})
@@ -1490,7 +1544,7 @@ function loadHistory(){
 function routeLabel(r){
   if(!recIsND(r)) return "";
   const a=r.Account_Name&&r.Account_Name.name;
-  return a ? " \u00b7 via "+a : " \u00b7 via any ND";
+  return a ? " · via "+a : " · via any ND";
 }
 
 function drawHist(){
@@ -1512,7 +1566,7 @@ function drawHist(){
           <span class="hpill" style="background:var(--ams);color:var(--am)">awaiting decision</span>
           <span class="hpart">${partyOf(r)}</span>
         </div>
-        <div class="hmeta">${r.Name} \u00b7 ${n?n+" line"+(n>1?"s":""):"no lines"} \u00b7 raised ${dmy(r.Created_Time)}${routeLabel(r)}</div>
+        <div class="hmeta">${r.Name} · ${n?n+" line"+(n>1?"s":""):"no lines"} · raised ${dmy(r.Created_Time)}${routeLabel(r)}</div>
       </div>`}).join("");
     return;
   }
@@ -1526,7 +1580,7 @@ function drawHist(){
           <span class="hpill" style="background:var(--rds);color:var(--rd)">rejected</span>
           <span class="hpart">${partyOf(r)}</span>
         </div>
-        <div class="hmeta">${r.Name} \u00b7 attempt ${att} \u00b7 raised ${dmy(r.Created_Time)}${routeLabel(r)}</div>
+        <div class="hmeta">${r.Name} · attempt ${att} · raised ${dmy(r.Created_Time)}${routeLabel(r)}</div>
         ${why?`<div style="margin-top:7px;padding:9px 11px;background:var(--sf2);border-left:3px solid var(--rd);border-radius:0 7px 7px 0;font-size:12.5px;color:var(--ink);line-height:1.5">${why}</div>`:""}
         <button class="btn bp redo" data-i="${i}" style="margin-top:10px;height:32px;padding:0 15px;font-size:12.5px">Fix and resubmit</button>
       </div>`}).join("");
@@ -1537,7 +1591,7 @@ function drawHist(){
   const dim=(H.tab!=="active")?" dim":"";
   $("#hlist").innerHTML=arr.map(g=>{
     const rows=g.rows.map(a=>{
-      const nm=a.All_SKUs?"All SKUs":((a.SKU&&a.SKU.name)||"\u2014");
+      const nm=a.All_SKUs?"All Panels":((a.SKU&&a.SKU.name)||"—");
       let right;
       if(a.Unlimited_Quantity) right="no cap";
       else right=`${a._left} of ${a.Approved_Quantity||0} left`;
@@ -1549,7 +1603,7 @@ function drawHist(){
         <button class="hcopy" data-c="${g.code}">copy</button>
         <span class="hpart">${partyOf(g.req)}</span>
       </div>
-      <div class="hmeta">${g.req.Name} \u00b7 valid till ${g.till?dmy(g.till):"\u2014"}${routeLabel(g.req)}</div>
+      <div class="hmeta">${g.req.Name} · valid till ${g.till?dmy(g.till):"—"}${routeLabel(g.req)}</div>
       ${rows}
     </div>`}).join("");
 
@@ -1590,7 +1644,7 @@ function findDupes(){
   const out=[];
   $$(".li").filter(l=>l._sku||l._all).forEach(l=>{
     const n=l.querySelector(".sl").textContent;
-    const label=l._all?"All SKUs":(l._sku?l._sku.name:"");
+    const label=l._all?"All Panels":(l._sku?l._sku.name:"");
     (H.auths||[]).forEach(a=>{
       if(!liveRow(a))return;
       /* a distributor-routed approval is never a duplicate of a direct
@@ -1618,8 +1672,8 @@ function showDupes(list,onGo){
         <span class="hcode">${d.code}</span>
         <button class="hcopy" data-c="${d.code}">copy</button>
       </div>
-      <div class="hmeta">Line ${d.line} \u00b7 ${d.label}</div>
-      <div class="hmeta">${d.left} \u00b7 valid till ${dmy(d.till)}</div>
+      <div class="hmeta">Line ${d.line} · ${d.label}</div>
+      <div class="hmeta">${d.left} · valid till ${dmy(d.till)}</div>
     </div>`).join("");
   $$("#dupbody .hcopy").forEach(b=>b.onclick=()=>{
     const t=b.dataset.c, done=()=>{b.textContent="copied";setTimeout(()=>b.textContent="copy",1500)};
@@ -1687,6 +1741,7 @@ function reopen(r){
           price: +(it.List_Price1 || it.List_Price || 0)
         };
         el.querySelector(".sku").value = el._sku.name;
+        updateAllSkuAvail(el);
       }
     }
 
@@ -1703,13 +1758,13 @@ function reopen(r){
   syncAllSku();
   paint();
   $("#reqBanner").style.display="block";
-  $("#reqBannerTxt").innerHTML="Editing <b>"+r.Name+"</b> \u00b7 this will go back as attempt "+S.attempt+
-    (r.Rejection_Reason?' \u00b7 rejected because: "'+r.Rejection_Reason+'"':"");
+  $("#reqBannerTxt").innerHTML="Editing <b>"+r.Name+"</b> · this will go back as attempt "+S.attempt+
+    (r.Rejection_Reason?' · rejected because: "'+r.Rejection_Reason+'"':"");
   show(1);
 }
 
 const today=new Date();
-$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  \u00b7  v35";
+$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v39";
 const dv=$("#i-validtill");
 function dtoggle(){const has=!!dv.value;dv.classList.toggle("empty",!has);$("#dph").classList.toggle("on",!has)}
 dv.addEventListener("input",dtoggle);
