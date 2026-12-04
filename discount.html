@@ -337,7 +337,7 @@ input[type=date].empty::-webkit-datetime-edit{color:transparent}
               <label for="i-zone">Zone</label>
               <select id="i-zone"><option value="">Select</option>
                 <option>East</option><option>West</option><option>South</option>
-                <option>North 1</option><option>North 2</option></select>
+                <option>North 1</option><option>North 2A</option><option>North 2B</option></select>
             </div>
             <div class="f">
               <label for="i-payment">Payment Terms</label>
@@ -1764,7 +1764,7 @@ function reopen(r){
 }
 
 const today=new Date();
-$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v39";
+$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v40";
 const dv=$("#i-validtill");
 function dtoggle(){const has=!!dv.value;dv.classList.toggle("empty",!has);$("#dph").classList.toggle("on",!has)}
 dv.addEventListener("input",dtoggle);
