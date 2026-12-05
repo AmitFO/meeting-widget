@@ -585,7 +585,8 @@ const ADDON_NAMES=[
   "6 Ampere Power Cable",
   "NFC Cards",
   "UPS 1KvA",
-  "Microtek Legend 1000"
+  "Microtek Legend 1000",
+  "Teachmint X X2075LC14 - Extended Warranty - 4th, 5th & 6th Year"
 ];
 const INSTALL_NAMES=[
   "Installation - 65\" and 75\"",
@@ -1764,7 +1765,7 @@ function reopen(r){
 }
 
 const today=new Date();
-$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v41";
+$("#i-date").textContent=today.toLocaleDateString("en-IN",{day:"2-digit",month:"short",year:"numeric"})+"  ·  v42";
 const dv=$("#i-validtill");
 function dtoggle(){const has=!!dv.value;dv.classList.toggle("empty",!has);$("#dph").classList.toggle("on",!has)}
 dv.addEventListener("input",dtoggle);
