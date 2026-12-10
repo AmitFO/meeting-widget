@@ -209,12 +209,12 @@ input[type=file].in{font-size:12.5px;padding:5px 6px}
 .detrow > div{min-width:0;grid-column:auto!important}.detrow .check{white-space:nowrap}.detrow label.f{white-space:nowrap}
 .detrow .in:disabled{opacity:.5}
 @media (max-width:620px){.detrow{grid-template-columns:auto 84px}}
-.cost4{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr)!important}.cost4 > div{grid-column:auto!important}
+.cost4{grid-template-columns:repeat(4,minmax(0,1fr))!important}.cost5{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) minmax(0,1fr)!important}.cost4 > div,.cost5 > div{grid-column:auto!important}
 .mini{display:inline-flex;border:1px solid var(--line);border-radius:5px;overflow:hidden}
 .mini button{border:0;background:transparent;color:var(--muted);font-size:11.5px;line-height:1;padding:3px 7px;cursor:pointer}
 .mini button[aria-pressed="true"]{background:var(--ink);color:var(--surface)}
-@media (max-width:620px){.cost4{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
-.cost4 label.f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:620px){.cost4,.cost5{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+.cost4 label.f,.cost5 label.f{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sharerow{display:flex;gap:6px;align-items:center}.sharerow > div{flex:1;min-width:0}.sharerow .mini{flex:0 0 auto}
 textarea.in.big{min-height:120px;overflow:hidden}
 .files{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-direction:column;gap:4px}
@@ -364,6 +364,7 @@ const FIELDS = [
   {sec:"init", k:"pcontrib", label:"Partner contribution", api:"Partner_s_Contribution", type:"money", req:true, show:isCO},
   {sec:"init", k:"prod", label:"Production cost", api:"Production_Cost", type:"money", req:true, help:"Booth branding, standees, branding", show:EV},
   {sec:"init", k:"proc", label:"Procurement cost", api:"Procurement_Cost", type:"money", req:true, help:"Brochures, merchandise, bags, gifts", show:EV},
+  {sec:"init", k:"admin", label:"Admin cost", api:"Admin_Cost", type:"money", req:true, help:"Transportation, travel, accommodation, courier charges", show:EV},
   {sec:"init", k:"gift", label:"Gifts & Merchandise required", api:"Gifts_and_Merchandise_Required", type:"check", gtm:true, show:EV},
   {sec:"init", k:"giftc", label:"Gifts & Merch count", api:"Gifts_and_Merchandise_Count", type:"count", req:()=>!!V.gift, show:EV, needs:"gift"},
   {sec:"init", k:"broq", label:"Brochures required", api:"Brochure_s_Required", type:"check", gtm:true, show:EV},
@@ -373,12 +374,15 @@ const FIELDS = [
   {sec:"final", k:"fshare", label:"Teachmint contribution", type:"share", req:true, set:"final", show:isPE},
   {sec:"final", k:"fpcontrib", label:"Partner contribution", type:"money", req:true, show:isCO},
   {sec:"final", k:"fprod", label:"Production cost", api:"Event_s_Production_Cost", type:"money", req:true, show:EV},
-  {sec:"final", k:"fproc", label:"Procurement cost", api:"Event_s_Procurement_Cost", type:"money", req:true, show:EV}
+  {sec:"final", k:"fproc", label:"Procurement cost", api:"Event_s_Procurement_Cost", type:"money", req:true, show:EV},
+  {sec:"final", k:"fadmin", label:"Admin cost", api:"Event_s_Admin_Cost", type:"money", req:true, help:"Transportation, travel, accommodation, courier charges", show:EV},
+  // Admin cost breakup: Marketing only, one field for both Initial and Final
+  {sec:"admin", k:"adminb", label:"Admin cost breakup", api:"Admin_Cost_Breakup", type:"textarea", big:true, max:2000, ph:"One item per line, e.g.\nTravel – ₹8,000\nCourier – ₹1,500", show:EV}
 ];
 const SHARE_API = { init:{type:"Share_Type", pct:"Teachmint_Share_Percent", amt:"Teachmint_Share_Amount"}, final:{type:"Final_Share_Type", pct:"Final_TM_Share_Percent", amt:"Final_TM_Share_Amount"} };
 const W = {cat:2, sub:2, date:2, partner:4, pcontrib:2, name:4, attendee:2, address:6, city:2, state:2, pin:1, country:1, agenda:3, photos:3, other:6,
   firm:4, poc:2, pocm:2, faddr:4, fcity:2, fstate:2, fpin:2, map:4, bpot:2, logo:3, oimg:3, more:6, vendor:3, quote:3, recce:3, qfile:3, cdet:6,
-  spons:2, ishare:4, fpcontrib:2, prod:2, proc:2, gift:2, giftc:1, broq:2, broc:1, fspons:2, fshare:4, fprod:2, fproc:2};
+  spons:2, ishare:4, fpcontrib:2, prod:2, proc:2, gift:2, giftc:1, broq:2, broc:1, fspons:2, fshare:4, fprod:2, fproc:2, admin:2, fadmin:2, adminb:6};
 const byK = k => FIELDS.find(f=>f.k===k);
 const IMG_APIS = new Set(FIELDS.filter(f=>f.img).map(f=>f.api));   // image-upload fields (different save format)
 const STATE_FIX = {"Andaman & Nicobar":"Andaman & Nicobar (UT)","Chandigarh":"Chandigarh (UT)","Jammu & Kashmir":"Jammu & Kashmir(UT)","Ladakh":"Ladakh (UT)","Lakshadweep":"Lakshadweep (UT)","Puducherry":"Puducherry (UT)"};
@@ -535,7 +539,7 @@ function tmSponsorship(set){
   return has(sh.pct) ? spons*Math.min(100,num(sh.pct))/100 : spons;
 }
 function costs(set){
-  const ours = tmSponsorship(set), total = ours + num(V[set==="init"?"prod":"fprod"]) + num(V[set==="init"?"proc":"fproc"]);
+  const ours = tmSponsorship(set), total = ours + num(V[set==="init"?"prod":"fprod"]) + num(V[set==="init"?"proc":"fproc"]) + num(V[set==="init"?"admin":"fadmin"]);
   let commit = "–";
   if(total && isPE()) commit = lakhs(total*CFG.PARTNER_MULTIPLIER)+" billing";
   else if(total && V.cat==="End Customer Event") commit = Math.ceil(total/CFG.CAC)+" Panels";
@@ -679,6 +683,7 @@ function lockedField(f,p){
     return true;
   }
   if(f.sec==="final") return !(caseB() || (S.role==="MKT" && (st()===ST.REJECTED || st()===ST.HOLD)));
+  if(f.sec==="admin") return caseA() ? !p.edit : lockedField(byK("fadmin"),p);   // editable with the cost Marketing is filling
   if(f.k==="cat" && !isNew() && S.role==="MKT" && st()!==ST.DRAFT) return true;
   return false;
 }
@@ -689,8 +694,8 @@ function renderCost(p){
     if(can && f.needs && !V[f.needs]) return field(f,true).replace('<input class="in"','<input class="in" disabled title="Tick the box first"');
     return field(f,can); };
   const fl = (list, editable) => { const L = list.filter(shown), main = L.filter(f=>!DETAIL_KEYS.includes(f.k)), det = L.filter(f=>DETAIL_KEYS.includes(f.k));
-    const four = main.some(f=>f.type==="share" || f.k==="pcontrib" || f.k==="fpcontrib");
-    return `<div class="fgrid${four?" cost4":""}">${main.map(f=>one(f,editable)).join("")}</div>`+(det.length?`<div class="detrow">${det.map(f=>one(f,editable)).join("")}</div>`:""); };
+    const five = main.some(f=>f.type==="share" || f.k==="pcontrib" || f.k==="fpcontrib");
+    return `<div class="fgrid ${five?"cost5":"cost4"}">${main.map(f=>one(f,editable)).join("")}</div>`+(det.length?`<div class="detrow">${det.map(f=>one(f,editable)).join("")}</div>`:""); };
   const of = sec => FIELDS.filter(f=>f.sec===sec);
   if(isBR()) blocks.push(fl(of("brVendor"), p.edit));
   else if(g || caseA()) blocks.push(fl(of("init"), p.edit));
@@ -701,6 +706,7 @@ function renderCost(p){
     const finEdit = !lockedField(byK("fspons"),p);
     blocks.push(`<div class="cost-block"><h3>Final cost <span class="lock">${finEdit?"negotiated, used for approvals":"locked"}</span></h3>${fl(of("final").concat(b ? of("init").filter(f=>DETAIL_KEYS.includes(f.k)) : []), p.edit || b)}</div>`);
   }
+  if(!isBR() && !g){ const ab = of("admin").filter(shown); if(ab.length) blocks.push(`<div class="fgrid" style="margin-top:12px">${ab.map(f=>field(f, p.edit && !lockedField(f,p))).join("")}</div>`); }
   $("costBlocks").innerHTML = blocks.join("");
   const showSum = !isBR() && !g;
   ["summary","foot","sheetH","sheet"].forEach(id=>$(id).classList.toggle("hidden", !showSum));
@@ -716,7 +722,7 @@ function renderCost(p){
       const fyQ = [4,4,4,1,1,1,2,2,2,3,3,3][m], fyStart = m>=3 ? base.getFullYear() : base.getFullYear()-1;
       due = "by "+fmt(qEnd)+" (end of Q"+fyQ+" FY "+fyStart+"-"+String(fyStart+1).slice(2)+")";
     } else due = ok ? "by "+fmt(new Date(ev.getFullYear(), ev.getMonth(), ev.getDate()+45)) : "45 days after the event date (select the date)";
-    $("foot").innerHTML = `* GST &amp; transportation charges are extra, at actuals.<br>* ${isPE()?"Partner target":"Panel commitment"} to be fulfilled ${esc(due)}.`;
+    $("foot").innerHTML = `* GST &amp; transportation charges are extra, at actuals.<br>* Admin cost is tentative and may vary.<br>* ${isPE()?"Partner target":"Panel commitment"} to be fulfilled ${esc(due)}.`;
   }
 }
 function field(f, edit){
@@ -802,15 +808,15 @@ function shareCtrl(f, edit){
   return `<label class="f" for="f_${f.k}">${esc(f.label)} <i aria-hidden="true">*</i></label><div class="sharerow"><div class="${amtMode?"money":"pct"}"><input class="in" id="f_${f.k}" data-share="${f.k}" inputmode="decimal" value="${esc(val)}" placeholder="${amtMode?"Amount":"e.g. 50"}"></div><span class="mini" role="group" aria-label="Contribution as"><button type="button" data-smode="${set}|%" aria-pressed="${!amtMode}">%</button><button type="button" data-smode="${set}|₹" aria-pressed="${amtMode}">₹</button></span></div>`;
 }
 function renderSheet(c, set){
-  const P = set==="init" ? {s:"spons",p:"prod",q:"proc"} : {s:"fspons",p:"fprod",q:"fproc"};
+  const P = set==="init" ? {s:"spons",p:"prod",q:"proc",a:"admin"} : {s:"fspons",p:"fprod",q:"fproc",a:"fadmin"};
   const venue = [String(V.address||"").split(/\n|,/)[0], V.city&&V.city.name].filter(has).join(", ");
-  const rows = [[isPE()&&num(V[P.s])?`Sponsorship cost<small>Teachmint share of ${inr(num(V[P.s]))}</small>`:"Sponsorship cost", c.ours],["Production cost", num(V[P.p])],["Procurement expense", num(V[P.q])]];
+  const rows = [[isPE()&&num(V[P.s])?`Sponsorship cost<small>Teachmint share of ${inr(num(V[P.s]))}</small>`:"Sponsorship cost", c.ours],["Production cost", num(V[P.p])],["Procurement expense", num(V[P.q])],["Admin cost (tentative)", num(V[P.a])]];
   let h = `<table class="sheet"><thead><tr><th>Event</th><th>Venue</th><th>Date</th><th>Expected audience</th><th>Item</th><th>Cost</th><th>Business commitment</th></tr></thead><tbody>`;
   rows.forEach((r,i)=>{ h += "<tr>";
-    if(i===0) h += `<td class="ev" rowspan="3">${esc(V.name||"Event name")}</td><td class="ctr" rowspan="3">${esc(venue||"Venue")}</td><td class="ctr" rowspan="3">${esc(ordinalDate(V.date)||"Date")}</td><td class="ctr" rowspan="3">${esc(V.attendee||"–")}</td>`;
+    if(i===0) h += `<td class="ev" rowspan="4">${esc(V.name||"Event name")}</td><td class="ctr" rowspan="4">${esc(venue||"Venue")}</td><td class="ctr" rowspan="4">${esc(ordinalDate(V.date)||"Date")}</td><td class="ctr" rowspan="4">${esc(V.attendee||"–")}</td>`;
     h += `<td>${r[0]}</td><td class="num">${r[1]?Math.round(r[1]).toLocaleString("en-IN"):"–"}</td>`;
-    if(i===0) h += `<td class="commit" rowspan="4">${esc(c.commit)}</td>`; h += "</tr>"; });
-  h += `</tbody><tfoot><tr><td colspan="4">*GST &amp; Transportation charges at actuals</td><td></td><td class="num">${c.total?Math.round(c.total).toLocaleString("en-IN"):"–"}</td></tr></tfoot></table>`;
+    if(i===0) h += `<td class="commit" rowspan="5">${esc(c.commit)}</td>`; h += "</tr>"; });
+  h += `</tbody><tfoot><tr><td colspan="4">*GST &amp; Transportation charges at actuals<br>*Admin cost is tentative and may vary</td><td></td><td class="num">${c.total?Math.round(c.total).toLocaleString("en-IN"):"–"}</td></tr></tfoot></table>`;
   $("sheet").innerHTML = h;
 }
 function renderBar(p){
@@ -855,7 +861,7 @@ async function loadTimeline(id){
 /* ================= VALIDATION ================= */
 function missing(tabOnly){
   const out = []; S.firstMissing = null;
-  const secsOf = { event:["secType","secBasic"], cost:["init","final","brVendor"] };
+  const secsOf = { event:["secType","secBasic"], cost:["init","final","admin","brVendor"] };
   const secs = tabOnly ? secsOf[tabOnly] : secsOf.event.concat(secsOf.cost);
   for(const f of FIELDS){
     if(!secs.includes(f.sec) || !shown(f) || !reqOf(f)) continue;
@@ -878,7 +884,7 @@ function missing(tabOnly){
   return out;
 }
 function fail(list){
-  if(S.firstMissing){ const t = ["init","final","brVendor"].includes(S.firstMissing.sec) ? "cost" : "event"; if(t!==S.tab){ S.tab = t; render(); } const el = $("f_"+S.firstMissing.k); el && el.focus(); S.firstMissing = null; }
+  if(S.firstMissing){ const t = ["init","final","admin","brVendor"].includes(S.firstMissing.sec) ? "cost" : "event"; if(t!==S.tab){ S.tab = t; render(); } const el = $("f_"+S.firstMissing.k); el && el.focus(); S.firstMissing = null; }
   $("msg").textContent = "Add "+list.join(", ")+" to continue."; $("msg").classList.add("err");
 }
 
@@ -924,7 +930,7 @@ function payload(){
 }
 /* Marketing's own proposal: the Initial cost is copied to Final on submit */
 function copyFinal(o){ if(isBR()) return;
-  o.Event_s_Sponsorship_Cost = has(V.spons)?num(V.spons):null; o.Event_s_Production_Cost = has(V.prod)?num(V.prod):null; o.Event_s_Procurement_Cost = has(V.proc)?num(V.proc):null;
+  o.Event_s_Sponsorship_Cost = has(V.spons)?num(V.spons):null; o.Event_s_Production_Cost = has(V.prod)?num(V.prod):null; o.Event_s_Procurement_Cost = has(V.proc)?num(V.proc):null; o.Event_s_Admin_Cost = has(V.admin)?num(V.admin):null;
   if(isCO()){ const a = SHARE_API.final; o[a.type] = CFG.SHARE.AMT; o[a.pct] = null; o[a.amt] = tmSponsorship("init"); }
   if(isPE()){ const a = SHARE_API.final, sh = V.ishare||{}, amt = S.share.init==="₹"; o[a.type] = amt?CFG.SHARE.AMT:CFG.SHARE.PCT; o[a.amt] = amt&&has(sh.amt)?num(sh.amt):null; o[a.pct] = !amt&&has(sh.pct)?+num(sh.pct).toFixed(2):null; }
 }
@@ -990,7 +996,7 @@ function loadRecord(rec){
   if(V.cat==="Partner Event") V.sub = "Partner Enablement Event";
   // Final cost starts as a copy of the Initial cost
   if(caseB() && !has(V.fspons)){
-    [["fspons","spons"],["fprod","prod"],["fproc","proc"],["fpcontrib","pcontrib"]].forEach(([a,b])=>{ if(!has(V[a]) && has(V[b])) V[a] = V[b]; });
+    [["fspons","spons"],["fprod","prod"],["fproc","proc"],["fadmin","admin"],["fpcontrib","pcontrib"]].forEach(([a,b])=>{ if(!has(V[a]) && has(V[b])) V[a] = V[b]; });
     if(isPE() && !has(V.fshare.pct) && !has(V.fshare.amt)) V.fshare = Object.assign({}, V.ishare);
   }
   S.owner = rec.Owner ? {id:rec.Owner.id, name:rec.Owner.name} : null;
